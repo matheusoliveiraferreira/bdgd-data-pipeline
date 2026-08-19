@@ -1,0 +1,623 @@
+{% extends "base.html" %}
+{% block title %}Tratativas Consumidores{% endblock %}
+{% block page_title %}Tratativas Consumidores{% endblock %}
+{% block breadcrumb %}Gestão de casos de consumidores — Clientes Grupo A{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/maplibre-gl.css') }}" />
+{% endblock %}
+
+{% block extra_css %}
+  .tab-nav{display:flex;gap:4px;margin-bottom:20px;background:#f1f5f9;padding:4px;border-radius:10px;flex-wrap:wrap}
+  .tab-btn{padding:9px 18px;border:none;background:transparent;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--text-muted);cursor:pointer;transition:all .15s}
+  .tab-btn.active{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .tab-btn:hover:not(.active){color:var(--text)}
+  .info-bar{background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px 18px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-bottom:18px;font-size:12.5px}
+  .info-bar i{color:var(--accent)}
+  .filters-card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-bottom:18px}
+  .filters-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;align-items:end}
+  .filter-group label{display:block;font-size:10.5px;font-weight:700;color:#64748b;margin-bottom:4px;text-transform:uppercase;letter-spacing:.3px}
+  .filter-group input,.filter-group select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;outline:none;background:#fff}
+  .filter-group input:focus,.filter-group select:focus{border-color:var(--accent)}
+  .content-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+  @media(max-width:900px){.content-grid-2{grid-template-columns:1fr}}
+  #mapContainer{border-radius:10px;overflow:hidden;border:1px solid var(--border)}
+  .map-header-bar{background:linear-gradient(135deg,var(--accent),#0854a0);color:#fff;padding:12px 16px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
+  #map{height:340px;width:100%}
+  .caso-row{cursor:pointer}.caso-row:hover{background:#eff6ff!important}.caso-row td{font-size:12px}
+  .badge-equip{padding:3px 8px;border-radius:4px;font-size:10.5px;font-weight:700}
+  .badge-equip.sim{background:#dcfce7;color:#166534}.badge-equip.nao{background:#fee2e2;color:#991b1b}
+  .empty-state{text-align:center;padding:60px 20px;color:var(--text-light)}
+  .empty-state i{font-size:48px;margin-bottom:16px;opacity:.3}
+  .empty-state .title{font-size:16px;font-weight:700;color:var(--text-muted);margin-bottom:6px}
+  .empty-state .sub{font-size:13px}
+  .modal-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+  .modal-overlay.show{display:flex}
+  .modal-box{background:#fff;border-radius:14px;overflow:hidden;width:100%;max-width:520px;box-shadow:0 20px 50px rgba(0,0,0,.25);max-height:90vh;overflow-y:auto;animation:modalIn .25s ease}
+  @keyframes modalIn{from{transform:translateY(-20px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .modal-head{background:linear-gradient(135deg,var(--accent),#0854a0);color:#fff;padding:20px 24px;display:flex;justify-content:space-between;align-items:center}
+  .modal-head h3{margin:0;font-size:17px}.modal-head .close-btn{background:none;border:none;color:#fff;font-size:24px;cursor:pointer;opacity:.85}.modal-head .close-btn:hover{opacity:1}
+  .modal-body-content{padding:24px}
+  .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  .detail-item label{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.3px;font-weight:700}
+  .detail-item .val{font-size:13px;font-weight:600;color:#1e293b;margin-top:2px}
+  .radio-options{display:flex;flex-direction:column;gap:10px}
+  .radio-option{position:relative}.radio-option input[type="radio"]{position:absolute;opacity:0}
+  .radio-option label{display:flex;align-items:center;padding:14px 18px;border:2px solid #e2e8f0;border-radius:10px;cursor:pointer;transition:all .15s;margin:0;font-weight:500;font-size:13px}
+  .radio-option input:checked+label{border-color:var(--accent);background:#eff6ff}
+  .radio-option label:hover{border-color:#93c5fd;background:#f8fafc}
+  .radio-option label i{margin-right:12px;font-size:18px;width:22px;text-align:center}
+  .radio-option.verde label i{color:#16a34a}.radio-option.amarelo label i{color:#f59e0b}.radio-option.vermelho label i{color:#dc2626}
+  .file-drop{position:relative;border:2px dashed #cbd5e1;border-radius:10px;padding:28px;text-align:center;transition:all .15s;background:#fafbfc;cursor:pointer}
+  .file-drop:hover{border-color:var(--accent);background:#eff6ff}
+  .file-drop input[type="file"]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .file-drop i{font-size:28px;color:var(--accent);display:block;margin-bottom:8px}
+  .file-drop span{color:#64748b;font-size:13px}
+  .file-drop .file-name-display{margin-top:8px;color:#16a34a;font-weight:600;font-size:12.5px}
+  .form-group-c{margin-bottom:16px}
+  .form-label-c{display:block;margin-bottom:8px;font-weight:600;font-size:13px;color:#334155}
+  .form-label-c .req{color:#dc2626}
+  .trat-badge{display:inline-block;padding:3px 10px;border-radius:10px;font-size:11px;font-weight:700}
+  .trat-badge.success{background:#dcfce7;color:#166534}.trat-badge.warning{background:#fef3c7;color:#92400e}.trat-badge.danger{background:#fee2e2;color:#991b1b}
+  .rank-num{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#fff}
+  .rank-num.gold{background:#f59e0b;color:#1e293b}.rank-num.silver{background:#94a3b8}.rank-num.bronze{background:#c27830}.rank-num.default{background:var(--accent)}
+  .btn-detail-sm{background:var(--accent);color:#fff;border:none;padding:4px 12px;border-radius:6px;cursor:pointer;font-size:11.5px;font-weight:600;transition:all .1s}
+  .btn-detail-sm:hover{background:#0854a0}
+  .back-link{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#f1f5f9;color:var(--text-muted);border:1px solid var(--border);border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:none;transition:all .15s;margin-bottom:18px}
+  .back-link:hover{background:#e2e8f0;color:var(--text)}
+  .results-count{background:rgba(255,255,255,.2);padding:4px 12px;border-radius:14px;font-size:12px}
+  .btn-maps-sm{background:var(--accent);color:#fff;border:none;padding:4px 10px;border-radius:6px;font-size:11px;text-decoration:none;cursor:pointer;margin-left:4px}
+  .btn-maps-sm:hover{background:#0854a0;color:#fff}
+  .btn-concluir-sm{background:#16a34a;color:#fff;border:none;padding:4px 12px;border-radius:6px;cursor:pointer;font-size:11.5px;font-weight:600}
+  .btn-concluir-sm:hover{background:#15803d}
+{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('controle') }}" class="back-link">
+  <i class="fa fa-arrow-left"></i> Voltar ao Painel de Controle
+</a>
+
+<div class="info-bar" id="infoBar">
+  <div><i class="fa fa-database"></i> <strong>Última Importação:</strong> <span id="infoImport">—</span></div>
+  <div><i class="fa fa-users"></i> <strong>Ativos Hoje:</strong> <span id="infoAtivos">0</span></div>
+  <div style="margin-left:auto;">
+    <button onclick="atualizarDados()" id="btnAtualizar" style="background:#f59e0b;color:#1e293b;border:none;padding:8px 18px;border-radius:8px;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .15s;">
+      <i class="fa fa-sync-alt" id="btnAtualizarIcon"></i>
+      <span id="btnAtualizarText">Atualizar Dados</span>
+    </button>
+  </div>
+</div>
+
+<div class="kpi-grid" id="kpiGrid">
+  <div class="kpi-card" style="border-left-color:#2563eb;"><div class="lbl">Total de Casos</div><div class="val" style="color:#2563eb;" id="kpiTotal">—</div></div>
+  <div class="kpi-card" style="border-left-color:#f59e0b;"><div class="lbl">Pendentes</div><div class="val" style="color:#f59e0b;" id="kpiPendentes">—</div></div>
+  <div class="kpi-card" style="border-left-color:#16a34a;"><div class="lbl">Concluídos</div><div class="val" style="color:#16a34a;" id="kpiConcluidos">—</div></div>
+  <div class="kpi-card" style="border-left-color:#7c3aed;"><div class="lbl">Meus Concluídos</div><div class="val" style="color:#7c3aed;" id="kpiMeus">—</div></div>
+</div>
+
+<div class="content-grid-2">
+  <div class="card-panel">
+    <div class="cp-title"><i class="fa fa-chart-pie" style="color:var(--accent);"></i> Status dos Casos</div>
+    <div style="max-width:280px;margin:16px auto;"><canvas id="chartDistribuicao"></canvas></div>
+  </div>
+  <div id="mapContainer">
+    <div class="map-header-bar"><i class="fa fa-map-marked-alt"></i> Localização dos Equipamentos</div>
+    <div id="map"></div>
+  </div>
+</div>
+
+<div class="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('casos',this)"><i class="fa fa-clipboard-list"></i> Casos</button>
+  <button class="tab-btn" onclick="switchTab('produtividade',this)"><i class="fa fa-users"></i> Produtividade</button>
+  <button class="tab-btn" onclick="switchTab('recentes',this)"><i class="fa fa-history"></i> Tratativas Recentes</button>
+</div>
+
+<!-- TAB: Casos -->
+<div id="tab-casos" class="tab-content">
+  <div class="filters-card">
+    <div class="filters-grid">
+      <div class="filter-group"><label>Nº Atividade</label><input type="text" id="filterAtividade" placeholder="Buscar..."></div>
+      <div class="filter-group"><label>Nº Operativo</label><input type="text" id="filterOperativo" placeholder="Buscar..."></div>
+      <div class="filter-group"><label>Status</label>
+        <select id="filterStatus"><option value="">Todos</option><option value="PENDENTE">Pendente</option><option value="CONCLUIDO">Concluído</option></select>
+      </div>
+      <div class="filter-group"><label>Equipamento</label>
+        <select id="filterEquipamento"><option value="">Todos</option><option value="com">Com equipamento</option><option value="sem">Sem equipamento</option></select>
+      </div>
+      <div style="display:flex;gap:8px;align-items:end;">
+        <button class="btn-primary-custom" onclick="filterTable()" style="padding:8px 16px;font-size:12px;"><i class="fa fa-search"></i> Filtrar</button>
+        <button class="btn-secondary-custom" onclick="limparFiltros()" style="padding:8px 16px;font-size:12px;"><i class="fa fa-times"></i> Limpar</button>
+      </div>
+    </div>
+  </div>
+  <div class="card-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+      <div><div class="cp-title" style="margin-bottom:2px;"><i class="fa fa-table" style="color:var(--accent);"></i> Lista de Casos</div><div class="cp-sub"><span id="countCasos">0</span> resultados</div></div>
+      <button class="btn-secondary-custom" onclick="exportarXlsx()"><i class="fa fa-download"></i> Exportar XLSX</button>
+    </div>
+    <div class="table-scroll" style="max-height:520px;">
+      <table class="mini-table" id="casosTable">
+        <thead><tr>
+          <th>Atividade</th><th>Pot. Trafo</th><th>Lat</th><th>Long</th><th>Nº Operativo</th><th>Pot. GISD</th><th>Distância</th><th>Equipamento</th><th>Status</th><th>Ações</th>
+        </tr></thead>
+        <tbody id="casosBody"></tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="casosEmpty" style="display:none;">
+      <div><i class="fa fa-inbox"></i></div><div class="title">Nenhum caso encontrado</div><div class="sub">Clique em "Atualizar Dados" para buscar os dados.</div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: Produtividade -->
+<div id="tab-produtividade" class="tab-content" style="display:none;">
+  <div class="content-grid-2">
+    <div class="card-panel">
+      <div class="cp-title"><i class="fa fa-chart-simple" style="color:var(--accent);"></i> Resumo de Produtividade</div>
+      <div class="cp-sub">Totais consolidados de tratativas concluídas</div>
+      <div id="prodStats" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px;">
+        <div style="background:#dcfce7;border:1px solid #bbf7d0;border-radius:10px;padding:16px;">
+          <div style="font-size:11px;font-weight:700;color:#166534;text-transform:uppercase;margin-bottom:6px;"><i class="fa fa-check-circle"></i> Base Atualizada</div>
+          <div style="font-size:28px;font-weight:800;color:#15803d;" id="prodBA">0</div>
+        </div>
+        <div style="background:#fef3c7;border:1px solid #fde68a;border-radius:10px;padding:16px;">
+          <div style="font-size:11px;font-weight:700;color:#92400e;text-transform:uppercase;margin-bottom:6px;"><i class="fa fa-info-circle"></i> Já Atualizada</div>
+          <div style="font-size:28px;font-weight:800;color:#b45309;" id="prodJA">0</div>
+        </div>
+        <div style="background:#fee2e2;border:1px solid #fecaca;border-radius:10px;padding:16px;">
+          <div style="font-size:11px;font-weight:700;color:#991b1b;text-transform:uppercase;margin-bottom:6px;"><i class="fa fa-times-circle"></i> Não Possível</div>
+          <div style="font-size:28px;font-weight:800;color:#b91c1c;" id="prodNP">0</div>
+        </div>
+        <div style="background:#e0e7ff;border:1px solid #c7d2fe;border-radius:10px;padding:16px;">
+          <div style="font-size:11px;font-weight:700;color:#3730a3;text-transform:uppercase;margin-bottom:6px;"><i class="fa fa-list-check"></i> Total</div>
+          <div style="font-size:28px;font-weight:800;color:#4338ca;" id="prodTotal">0</div>
+        </div>
+      </div>
+      <div class="empty-state" id="prodEmpty" style="display:none;margin-top:14px;"><div><i class="fa fa-chart-simple"></i></div><div class="title">Sem dados</div><div class="sub">Nenhuma tratativa concluída ainda.</div></div>
+    </div>
+    <div class="card-panel">
+      <div class="cp-title"><i class="fa fa-chart-pie" style="color:#16a34a;"></i> Distribuição por Tipo</div>
+      <div class="cp-sub">Tratativas por opção de conclusão</div>
+      <div style="max-width:280px;margin:20px auto;"><canvas id="chartProdTipo"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: Tratativas Recentes -->
+<div id="tab-recentes" class="tab-content" style="display:none;">
+  <div class="card-panel">
+    <div class="cp-title"><i class="fa fa-history" style="color:var(--accent);"></i> Tratativas Recentes</div>
+    <div class="cp-sub">Últimas 50 tratativas concluídas</div>
+    <div class="table-scroll" style="max-height:500px;">
+      <table class="mini-table"><thead><tr><th>Atividade</th><th>Usuário</th><th>Opção</th><th>Data/Hora</th><th>Detalhes</th></tr></thead>
+      <tbody id="recentesBody"></tbody></table>
+    </div>
+    <div class="empty-state" id="recentesEmpty" style="display:none;"><div><i class="fa fa-history"></i></div><div class="title">Nenhuma tratativa</div><div class="sub">As tratativas aparecerão aqui após a conclusão de casos.</div></div>
+  </div>
+</div>
+
+
+<!-- Modal: Detalhe / Concluir Caso -->
+<div class="modal-overlay" id="modalDetalhe" onclick="if(event.target===this)fecharModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3><i class="fa fa-clipboard-check"></i> <span id="detTitle">Detalhes do Caso</span></h3>
+      <button class="close-btn" onclick="fecharModal()">&times;</button>
+    </div>
+    <div class="modal-body-content">
+      <div class="detail-grid" id="detGrid"></div>
+      <div id="detTratativa" style="display:none;">
+        <div style="background:#dcfce7;border:1px solid #bbf7d0;border-radius:8px;padding:14px;margin-bottom:14px;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#166534;margin-bottom:6px;"><i class="fa fa-check-circle"></i> Caso Concluído</div>
+          <div id="detTratInfo" style="font-size:12.5px;color:#15803d;line-height:1.6;"></div>
+        </div>
+        <div id="detImgWrap" style="display:none;margin-bottom:14px;">
+          <div style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;margin-bottom:8px;">Imagem da Tratativa</div>
+          <div style="background:#f0f0f0;border-radius:10px;display:flex;align-items:center;justify-content:center;min-height:180px;overflow:hidden;">
+            <img id="detImg" style="max-width:100%;max-height:320px;object-fit:contain;cursor:zoom-in;" onclick="window.open(this.src,'_blank')" title="Clique para ampliar">
+          </div>
+        </div>
+      </div>
+      <div id="detFormConcluir" style="display:none;">
+        <div style="border-top:1px solid #e2e8f0;padding-top:16px;margin-top:8px;">
+          <form id="formConcluir" enctype="multipart/form-data">
+            <input type="hidden" id="concCasoId">
+            <div class="form-group-c">
+              <label class="form-label-c">Selecione a opção de conclusão <span class="req">*</span></label>
+              <div class="radio-options">
+                <div class="radio-option verde"><input type="radio" id="opt1" name="opcao_conclusao" value="BASE_ATUALIZADA" required><label for="opt1"><i class="fa fa-check-circle"></i> Base Atualizada com Equipamento</label></div>
+                <div class="radio-option amarelo"><input type="radio" id="opt2" name="opcao_conclusao" value="JA_ATUALIZADA" required><label for="opt2"><i class="fa fa-info-circle"></i> Base Já Estava Atualizada</label></div>
+                <div class="radio-option vermelho"><input type="radio" id="opt3" name="opcao_conclusao" value="NAO_POSSIVEL" required><label for="opt3"><i class="fa fa-times-circle"></i> Não Foi Possível Atualizar</label></div>
+              </div>
+            </div>
+            <div class="form-group-c">
+              <label class="form-label-c">Imagem do Local <span class="req">*</span></label>
+              <div class="file-drop" id="concFileWrapper">
+                <i class="fa fa-cloud-upload-alt"></i><span>Clique ou arraste uma imagem aqui</span>
+                <div class="file-name-display" id="concFileName"></div>
+                <input type="file" id="concImagem" accept="image/*" required onchange="document.getElementById('concFileName').textContent=this.files[0]?this.files[0].name:''">
+              </div>
+            </div>
+            <div class="form-group-c">
+              <label class="form-label-c">Observação (opcional)</label>
+              <textarea id="concObs" style="width:100%;padding:12px;border:2px solid #e2e8f0;border-radius:10px;font-size:13px;resize:vertical;min-height:70px;font-family:inherit;outline:none;" placeholder="Digite uma observação se necessário..."></textarea>
+            </div>
+            <button type="button" onclick="concluirCaso()" style="background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:none;padding:14px;border-radius:10px;font-size:15px;font-weight:600;width:100%;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s;">
+              <i class="fa fa-check"></i> Concluir Tratativa
+            </button>
+          </form>
+        </div>
+      </div>
+      <div id="detActions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+        <button onclick="fecharModal()" class="btn-secondary-custom">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Map Marker Info -->
+<div class="modal-overlay" id="modalMapInfo" onclick="if(event.target===this)fecharMapModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="mapModalTitle">Detalhes</h3>
+      <button class="close-btn" onclick="fecharMapModal()">&times;</button>
+    </div>
+    <div class="modal-body-content" id="mapModalBody"></div>
+  </div>
+</div>
+
+<!-- Modal: Detalhe Tratativa Recente -->
+<div class="modal-overlay" id="modalTratRecente" onclick="if(event.target===this)fecharTratModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="tratModalTitle">Detalhes da Tratativa</h3>
+      <button class="close-btn" onclick="fecharTratModal()">&times;</button>
+    </div>
+    <div class="modal-body-content" id="tratModalBody"></div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='vendor/maplibre-gl.js') }}"></script>
+<script>
+let allCasos=[], distChart=null, prodChart=null, mapInstance=null, mapMarkers=[];
+
+const OPCAO_MAP = {
+  'BASE_ATUALIZADA':'Base Atualizada com Equipamento',
+  'JA_ATUALIZADA':'Base Já Estava Atualizada',
+  'NAO_POSSIVEL':'Não Foi Possível Atualizar'
+};
+
+function opcaoBadge(op) {
+  if(op==='BASE_ATUALIZADA') return '<span class="trat-badge success">Base Atualizada</span>';
+  if(op==='JA_ATUALIZADA') return '<span class="trat-badge warning">Já Atualizada</span>';
+  if(op==='NAO_POSSIVEL') return '<span class="trat-badge danger">Não Possível</span>';
+  return op||'—';
+}
+
+function fmtNum(v,d){return v!=null&&v!==''?Number(v).toFixed(d||1):'—';}
+function fmtDate(d){if(!d)return'—';try{return new Date(d).toLocaleString('pt-BR');}catch(e){return d;}}
+
+async function loadData(){
+  showLoading();
+  try {
+    const resp=await fetch('/api/consumidor/dashboard-data');
+    const d=await resp.json();
+    document.getElementById('kpiTotal').textContent=d.total;
+    document.getElementById('kpiPendentes').textContent=d.pendentes;
+    document.getElementById('kpiConcluidos').textContent=d.concluidos;
+    document.getElementById('kpiMeus').textContent=d.meus_concluidos;
+    document.getElementById('infoAtivos').textContent=d.ativos_hoje||0;
+    document.getElementById('infoImport').textContent=d.ultima_importacao?fmtDate(d.ultima_importacao):'Nenhuma';
+    allCasos=d.casos||[];
+    renderCasos(allCasos);
+    renderMap(allCasos);
+    renderProdutividade(d.produtividade||[]);
+    renderRecentes(d.tratativas_recentes||[]);
+    renderCharts(d.pendentes,d.concluidos,d.produtividade||[]);
+  }catch(e){console.error(e);showToast('Erro ao carregar dados.','error');}
+  hideLoading();
+}
+
+/* ─── MAP ─── */
+let mapLoaded=false, pendingCasos=null;
+function initMap(){
+  mapInstance=new maplibregl.Map({
+    container:'map',
+    style:{version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap'}},layers:[{id:'osm',type:'raster',source:'osm'}]},
+    center:[-47.0,-23.0],zoom:8
+  });
+  mapInstance.on('load',function(){
+    mapLoaded=true;
+    mapInstance.resize();
+    if(pendingCasos){ var c=pendingCasos; pendingCasos=null; renderMapMarkers(c); }
+  });
+  // resize again on tab/visibility changes that may affect layout
+  setTimeout(function(){ if(mapInstance) mapInstance.resize(); }, 300);
+}
+
+function createPendingMarker(){
+  var el=document.createElement('div');
+  el.style.cssText='width:30px;height:40px;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.35));';
+  el.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 24 32" fill="#e53935" stroke="white" stroke-width="1.2"><path d="M12 0C5.4 0 0 5.4 0 12c0 8.4 12 20 12 20s12-11.6 12-20C24 5.4 18.6 0 12 0z"/><circle cx="12" cy="12" r="5" fill="white" stroke="none"/></svg>';
+  return el;
+}
+
+function createDoneMarker(){
+  var el=document.createElement('div');
+  el.style.cssText='width:18px;height:18px;cursor:pointer;border-radius:50%;background:#16a34a;border:3px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.4);';
+  return el;
+}
+
+function renderMap(casos){
+  if(!mapInstance) initMap();
+  if(!mapLoaded){ pendingCasos=casos; return; }
+  renderMapMarkers(casos);
+}
+
+function renderMapMarkers(casos){
+  mapMarkers.forEach(m=>m.remove());
+  mapMarkers=[];
+  var valid=[];
+  (casos||[]).forEach(function(c){
+    var lat=c.eq_latitude!=null?c.eq_latitude:c.latitude;
+    var lng=c.eq_longitude!=null?c.eq_longitude:c.longitude;
+    if(lat==null||lng==null||lat===''||lng==='')return;
+    lat=Number(lat); lng=Number(lng);
+    if(!isFinite(lat)||!isFinite(lng))return;
+    valid.push({lat:lat,lng:lng});
+    var isDone=c.status==='CONCLUIDO';
+    var el=isDone?createDoneMarker():createPendingMarker();
+    el.addEventListener('click',function(e){e.stopPropagation();openMapModal(c);});
+    var marker=new maplibregl.Marker({element:el,anchor:isDone?'center':'bottom'})
+      .setLngLat([lng,lat]).addTo(mapInstance);
+    mapMarkers.push(marker);
+  });
+  console.log('[map] markers adicionados:', mapMarkers.length, 'de', (casos||[]).length, 'casos');
+  if(valid.length>0){
+    var lngs=valid.map(v=>v.lng),lats=valid.map(v=>v.lat);
+    mapInstance.fitBounds([[Math.min.apply(null,lngs),Math.min.apply(null,lats)],
+                           [Math.max.apply(null,lngs),Math.max.apply(null,lats)]],
+                          {padding:40,maxZoom:14,duration:0});
+  }
+}
+
+function openMapModal(c){
+  document.getElementById('mapModalTitle').textContent='Atividade '+(c.nr_atividade||'—');
+  var statusBadge=c.status==='CONCLUIDO'?'<span class="trat-badge success">Concluído</span>':'<span class="trat-badge warning">Pendente</span>';
+  var html='<table style="width:100%;border-collapse:collapse;font-size:13px;">';
+  var rows=[['Nº Operativo',c.eq_cpfl_num_operativo||'—'],['Potência Trafo',fmtNum(c.potencia_trafo_projeto,0)+' kVA'],['Potência GISD',fmtNum(c.eq_total_kva,0)+' kVA'],['Distância',fmtNum(c.dist_metros,1)+' m'],['Status',statusBadge]];
+  if(c.responsavel_nome) rows.push(['Responsável',c.responsavel_nome]);
+  rows.forEach(function(r){html+='<tr><td style="padding:7px 0;color:#64748b;width:45%;">'+r[0]+'</td><td style="padding:7px 0;font-weight:600;">'+r[1]+'</td></tr>';});
+  if(c.status==='CONCLUIDO'&&c.opcao_conclusao){
+    html+='<tr><td colspan="2" style="padding-top:12px;"><hr style="border:none;border-top:1px solid #e2e8f0;"></td></tr>';
+    var tRows=[['Opção',OPCAO_MAP[c.opcao_conclusao]||c.opcao_conclusao]];
+    if(c.trat_usuario_nome) tRows.push(['Tratado por',c.trat_usuario_nome]);
+    if(c.trat_data) tRows.push(['Data',fmtDate(c.trat_data)]);
+    if(c.trat_obs) tRows.push(['Observação',c.trat_obs]);
+    tRows.forEach(function(r){html+='<tr><td style="padding:7px 0;color:#64748b;width:45%;">'+r[0]+'</td><td style="padding:7px 0;font-weight:600;">'+r[1]+'</td></tr>';});
+  }
+  html+='</table>';
+  if(c.status==='CONCLUIDO'&&c.imagem_path){
+    html+='<div style="margin-top:14px;"><div style="font-size:11px;color:#64748b;font-weight:700;margin-bottom:8px;text-transform:uppercase;">Imagem da Tratativa</div>';
+    html+='<div style="background:#f0f0f0;border-radius:10px;display:flex;align-items:center;justify-content:center;min-height:180px;overflow:hidden;"><img src="/static/'+c.imagem_path+'" style="max-width:100%;max-height:300px;object-fit:contain;cursor:zoom-in;" onclick="window.open(this.src,\'_blank\')" title="Ampliar"></div></div>';
+  }
+  var lat=c.eq_latitude||c.latitude;var lng=c.eq_longitude||c.longitude;
+  if(lat&&lng){
+    html+='<div style="margin-top:14px;text-align:center;"><a href="https://www.google.com/maps?q='+lat+','+lng+'" target="_blank" class="btn-maps-sm" style="padding:8px 16px;font-size:12.5px;text-decoration:none;border-radius:8px;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-map-marker-alt"></i> Abrir no Google Maps</a></div>';
+  }
+  document.getElementById('mapModalBody').innerHTML=html;
+  document.getElementById('modalMapInfo').classList.add('show');
+}
+function fecharMapModal(){document.getElementById('modalMapInfo').classList.remove('show');}
+
+/* ─── TABLE ─── */
+function renderCasos(casos){
+  var tbody=document.getElementById('casosBody');
+  var empty=document.getElementById('casosEmpty');
+  document.getElementById('countCasos').textContent=casos.length;
+  if(!casos.length){tbody.innerHTML='';empty.style.display='block';document.getElementById('casosTable').style.display='none';return;}
+  empty.style.display='none';document.getElementById('casosTable').style.display='';
+  tbody.innerHTML=casos.map(function(c){
+    var statusCls=c.status==='CONCLUIDO'?'status-resolvido':'status-pendente';
+    var statusTxt=c.status==='CONCLUIDO'?'Concluído':'Pendente';
+    var hasEquip=c.eq_cpfl_num_operativo&&c.eq_cpfl_num_operativo!=='—';
+    var equipBadge=hasEquip?'<span class="badge-equip sim"><i class="fa fa-check"></i> Sim</span>':'<span class="badge-equip nao"><i class="fa fa-times"></i> Não</span>';
+    var lat=c.eq_latitude||c.latitude;var lng=c.eq_longitude||c.longitude;
+    var actions='';
+    if(c.status==='PENDENTE') actions+='<button class="btn-concluir-sm" onclick="event.stopPropagation();abrirDetalhe(allCasos.find(x=>x.id==='+c.id+'))"><i class="fa fa-check"></i> Concluir</button>';
+    if(lat&&lng) actions+=' <a href="https://www.google.com/maps?q='+lat+','+lng+'" target="_blank" class="btn-maps-sm" onclick="event.stopPropagation()"><i class="fa fa-map-marker-alt"></i></a>';
+    return '<tr class="caso-row" data-status="'+c.status+'" data-atividade="'+(c.nr_atividade||'')+'" data-operativo="'+(c.eq_cpfl_num_operativo||'')+'" data-equip="'+(hasEquip?'com':'sem')+'" onclick=\'abrirDetalhe(allCasos.find(x=>x.id==='+c.id+'))\'>'
+      +'<td><strong>'+(c.nr_atividade||'—')+'</strong></td>'
+      +'<td>'+fmtNum(c.potencia_trafo_projeto,0)+' kVA</td>'
+      +'<td>'+fmtNum(c.latitude,5)+'</td>'
+      +'<td>'+fmtNum(c.longitude,5)+'</td>'
+      +'<td>'+(c.eq_cpfl_num_operativo||'—')+'</td>'
+      +'<td>'+fmtNum(c.eq_total_kva,0)+' kVA</td>'
+      +'<td>'+fmtNum(c.dist_metros,1)+' m</td>'
+      +'<td>'+equipBadge+'</td>'
+      +'<td><span class="status-badge '+statusCls+'">'+statusTxt+'</span></td>'
+      +'<td style="white-space:nowrap;">'+actions+'</td></tr>';
+  }).join('');
+}
+
+function filterTable(){
+  var atv=document.getElementById('filterAtividade').value.toLowerCase();
+  var op=document.getElementById('filterOperativo').value.toLowerCase();
+  var st=document.getElementById('filterStatus').value;
+  var eq=document.getElementById('filterEquipamento').value;
+  var filtered=allCasos.filter(function(c){
+    if(st&&c.status!==st)return false;
+    if(atv&&!(c.nr_atividade||'').toLowerCase().includes(atv))return false;
+    if(op&&!(c.eq_cpfl_num_operativo||'').toLowerCase().includes(op))return false;
+    if(eq==='com'&&(!c.eq_cpfl_num_operativo||c.eq_cpfl_num_operativo==='—'))return false;
+    if(eq==='sem'&&c.eq_cpfl_num_operativo&&c.eq_cpfl_num_operativo!=='—')return false;
+    return true;
+  });
+  renderCasos(filtered);
+}
+
+function limparFiltros(){
+  document.getElementById('filterAtividade').value='';
+  document.getElementById('filterOperativo').value='';
+  document.getElementById('filterStatus').value='';
+  document.getElementById('filterEquipamento').value='';
+  renderCasos(allCasos);
+}
+
+/* ─── PRODUTIVIDADE (totais agregados) ─── */
+function renderProdutividade(prod){
+  var stats=document.getElementById('prodStats');
+  var empty=document.getElementById('prodEmpty');
+  var ba=0,ja=0,np=0,total=0;
+  prod.forEach(function(p){
+    ba+=Number(p.base_atualizada||0);
+    ja+=Number(p.ja_atualizada||0);
+    np+=Number(p.nao_possivel||0);
+    total+=Number(p.total||0);
+  });
+  document.getElementById('prodBA').textContent=ba;
+  document.getElementById('prodJA').textContent=ja;
+  document.getElementById('prodNP').textContent=np;
+  document.getElementById('prodTotal').textContent=total;
+  if(total===0){ stats.style.display='none'; empty.style.display='block'; }
+  else { stats.style.display='grid'; empty.style.display='none'; }
+}
+
+/* ─── TRATATIVAS RECENTES ─── */
+function renderRecentes(recentes){
+  var tbody=document.getElementById('recentesBody');
+  var empty=document.getElementById('recentesEmpty');
+  if(!recentes.length){tbody.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  tbody.innerHTML=recentes.map(function(r){
+    return '<tr><td><strong>'+(r.nr_atividade||'—')+'</strong></td>'
+      +'<td>'+(r.usuario_nome||'—')+'</td>'
+      +'<td>'+opcaoBadge(r.opcao_conclusao)+'</td>'
+      +'<td>'+fmtDate(r.data_conclusao)+'</td>'
+      +'<td><button class="btn-detail-sm" onclick=\'abrirTratModal('+JSON.stringify(r).replace(/'/g,"&#39;").replace(/"/g,"&quot;")+')\' ><i class="fa fa-eye"></i> Ver</button></td></tr>';
+  }).join('');
+}
+
+function abrirTratModal(r){
+  document.getElementById('tratModalTitle').textContent='Atividade '+(r.nr_atividade||'—');
+  var html='<table style="width:100%;border-collapse:collapse;font-size:13px;">';
+  var rows=[['Nº Atividade',r.nr_atividade||'—'],['Nº Operativo',r.eq_cpfl_num_operativo||'—'],['Potência Trafo',fmtNum(r.potencia_trafo_projeto,0)+' kVA'],['Tratado por',r.usuario_nome||'—'],['Opção',OPCAO_MAP[r.opcao_conclusao]||r.opcao_conclusao],['Data/Hora',fmtDate(r.data_conclusao)]];
+  if(r.observacao) rows.push(['Observação',r.observacao]);
+  rows.forEach(function(row){html+='<tr><td style="padding:8px 0;color:#64748b;width:42%;font-weight:500;">'+row[0]+'</td><td style="padding:8px 0;font-weight:600;border-bottom:1px solid #f0f0f0;">'+row[1]+'</td></tr>';});
+  html+='</table>';
+  if(r.imagem_path){
+    html+='<div style="margin-top:14px;"><div style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;margin-bottom:8px;">Imagem da Tratativa</div>';
+    html+='<div style="background:#f0f0f0;border-radius:10px;display:flex;align-items:center;justify-content:center;min-height:180px;overflow:hidden;"><img src="/static/'+r.imagem_path+'" style="max-width:100%;max-height:320px;object-fit:contain;cursor:zoom-in;" onclick="window.open(this.src,\'_blank\')" title="Ampliar"></div></div>';
+  } else { html+='<p style="color:#64748b;font-style:italic;font-size:13px;margin-top:14px;">Nenhuma imagem registrada.</p>'; }
+  document.getElementById('tratModalBody').innerHTML=html;
+  document.getElementById('modalTratRecente').classList.add('show');
+}
+function fecharTratModal(){document.getElementById('modalTratRecente').classList.remove('show');}
+
+/* ─── CHARTS ─── */
+function renderCharts(pendentes,concluidos,prod){
+  var ctx=document.getElementById('chartDistribuicao');
+  if(ctx){
+    if(distChart)distChart.destroy();
+    distChart=new Chart(ctx,{type:'doughnut',data:{labels:['Pendentes ('+pendentes+')','Concluídos ('+concluidos+')'],datasets:[{data:[pendentes,concluidos],backgroundColor:['#f59e0b','#16a34a'],borderWidth:0}]},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{padding:16,font:{size:12,weight:'bold'}}}}}});
+  }
+  var ctx2=document.getElementById('chartProdTipo');
+  if(ctx2){
+    if(prodChart)prodChart.destroy();
+    var ba=0,ja=0,np=0;
+    prod.forEach(function(p){ba+=(p.base_atualizada||0);ja+=(p.ja_atualizada||0);np+=(p.nao_possivel||0);});
+    prodChart=new Chart(ctx2,{type:'doughnut',data:{labels:['Base Atualizada ('+ba+')','Já Atualizada ('+ja+')','Não Possível ('+np+')'],datasets:[{data:[ba,ja,np],backgroundColor:['#16a34a','#f59e0b','#dc2626'],borderWidth:0}]},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{padding:12,font:{size:11,weight:'600'}}}}}});
+  }
+}
+
+/* ─── DETAIL MODAL ─── */
+function abrirDetalhe(c){
+  if(!c)return;
+  document.getElementById('detTitle').textContent='Caso '+(c.nr_atividade||'—');
+  var grid=document.getElementById('detGrid');
+  var lat=c.eq_latitude||c.latitude;var lng=c.eq_longitude||c.longitude;
+  var fields=[['Nº Atividade',c.nr_atividade],['Projeto',c.cd_projeto],['Nº Operativo',c.eq_cpfl_num_operativo],['Pot. Trafo Projeto',fmtNum(c.potencia_trafo_projeto,1)+' kVA'],['Pot. Base GISD',fmtNum(c.eq_total_kva,1)+' kVA'],['Distância',fmtNum(c.dist_metros,1)+' m'],['Status',c.status],['Responsável',c.responsavel_nome||'—']];
+  if(lat&&lng) fields.push(['Coordenadas','<a href="https://www.google.com/maps?q='+lat+','+lng+'" target="_blank" style="color:var(--accent);text-decoration:none;"><i class="fa fa-map-marker-alt"></i> Ver no Google Maps</a>']);
+  grid.innerHTML=fields.map(function(f){return '<div class="detail-item"><label>'+f[0]+'</label><div class="val">'+(f[1]||'—')+'</div></div>';}).join('');
+  var tratDiv=document.getElementById('detTratativa');
+  var formDiv=document.getElementById('detFormConcluir');
+  var actDiv=document.getElementById('detActions');
+  if(c.status==='CONCLUIDO'&&c.opcao_conclusao){
+    tratDiv.style.display='block';formDiv.style.display='none';actDiv.style.display='flex';
+    var info='<strong>Opção:</strong> '+(OPCAO_MAP[c.opcao_conclusao]||c.opcao_conclusao)+'<br>';
+    if(c.trat_usuario_nome)info+='<strong>Por:</strong> '+c.trat_usuario_nome+'<br>';
+    if(c.trat_data)info+='<strong>Data:</strong> '+fmtDate(c.trat_data)+'<br>';
+    if(c.trat_obs)info+='<strong>Obs:</strong> '+c.trat_obs;
+    document.getElementById('detTratInfo').innerHTML=info;
+    var imgWrap=document.getElementById('detImgWrap');
+    if(c.imagem_path){imgWrap.style.display='block';document.getElementById('detImg').src='/static/'+c.imagem_path;}else{imgWrap.style.display='none';}
+  } else {
+    tratDiv.style.display='none';formDiv.style.display='block';actDiv.style.display='none';
+    document.getElementById('concCasoId').value=c.id;
+    document.querySelectorAll('#formConcluir input[name="opcao_conclusao"]').forEach(function(r){r.checked=false;});
+    document.getElementById('concImagem').value='';
+    document.getElementById('concFileName').textContent='';
+    document.getElementById('concObs').value='';
+  }
+  document.getElementById('modalDetalhe').classList.add('show');
+}
+function fecharModal(){document.getElementById('modalDetalhe').classList.remove('show');}
+
+async function concluirCaso(){
+  var casoId=document.getElementById('concCasoId').value;
+  var radios=document.querySelectorAll('#formConcluir input[name="opcao_conclusao"]');
+  var opcao='';radios.forEach(function(r){if(r.checked)opcao=r.value;});
+  var obs=document.getElementById('concObs').value;
+  var imgInput=document.getElementById('concImagem');
+  if(!opcao){showToast('Selecione uma opção de conclusão.','error');return;}
+  if(!imgInput.files[0]){showToast('A imagem do local é obrigatória.','error');return;}
+  var fd=new FormData();
+  fd.append('caso_id',casoId);fd.append('opcao_conclusao',opcao);fd.append('observacao',obs);
+  fd.append('imagem',imgInput.files[0]);
+  showLoading();
+  try{
+    var resp=await fetch('/api/consumidor/concluir',{method:'POST',body:fd});
+    var d=await resp.json();
+    if(d.ok){showToast('Caso concluído com sucesso!','success');fecharModal();loadData();}
+    else{showToast(d.error||'Erro ao concluir.','error');}
+  }catch(e){showToast('Erro de conexão.','error');}
+  hideLoading();
+}
+
+
+function exportarXlsx(){window.location.href='/api/consumidor/exportar-xlsx';}
+
+function switchTab(tab,btn){
+  document.querySelectorAll('.tab-content').forEach(function(el){el.style.display='none';});
+  document.querySelectorAll('.tab-btn').forEach(function(el){el.classList.remove('active');});
+  document.getElementById('tab-'+tab).style.display='';
+  btn.classList.add('active');
+}
+
+async function atualizarDados(){
+  var btn=document.getElementById('btnAtualizar');
+  var icon=document.getElementById('btnAtualizarIcon');
+  var text=document.getElementById('btnAtualizarText');
+  btn.disabled=true; btn.style.opacity='.7';
+  icon.className='fa fa-spinner fa-spin';
+  text.textContent='Atualizando...';
+  try{
+    var resp=await fetch('/api/consumidor/atualizar-dados',{method:'POST'});
+    var d=await resp.json();
+    if(d.ok){
+      showToast('Dados atualizados! '+d.novos+' novos, '+d.atualizados+' atualizados. Arquivo: '+d.data_arquivo,'success');
+      loadData();
+    } else { showToast(d.error||'Erro ao atualizar.','error'); }
+  }catch(e){ showToast('Erro de conexão ao atualizar.','error'); }
+  btn.disabled=false; btn.style.opacity='1';
+  icon.className='fa fa-sync-alt';
+  text.textContent='Atualizar Dados';
+}
+
+initMap();
+loadData();
+</script>
+{% endblock %}

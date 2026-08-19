@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Casos Fora da BDGD{% endblock %}
+{% block page_title %}Casos Fora da BDGD{% endblock %}
+{% block breadcrumb %}/ Categorias não contabilizadas{% endblock %}
+
+{% block extra_css %}
+  .fora-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px; flex-wrap: wrap; gap: 12px;
+  }
+  .fora-header h3 { margin: 0; font-size: 15px; color: #334155; }
+  .fora-filter select {
+    padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+    font-size: 12.5px; background: var(--card);
+  }
+  .cat-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 22px; margin-bottom: 18px; transition: box-shadow .15s;
+  }
+  .cat-card:hover { box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+  .cat-card-title {
+    font-size: 14px; font-weight: 700; color: var(--accent); margin-bottom: 4px;
+    display: flex; align-items: center; gap: 8px; cursor: pointer;
+  }
+  .cat-card-title i { font-size: 12px; transition: transform .2s; }
+  .cat-card-title.open i { transform: rotate(90deg); }
+  .cat-kpis {
+    display: flex; gap: 18px; margin: 10px 0 0; flex-wrap: wrap;
+  }
+  .cat-kpi {
+    text-align: center; min-width: 80px;
+  }
+  .cat-kpi .kv { font-size: 22px; font-weight: 700; }
+  .cat-kpi .kl { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: .5px; }
+  .sub-table-wrap { max-height: 400px; overflow-y: auto; margin-top: 14px; }
+  .sub-detail { display: none; margin-top: 12px; }
+  .sub-detail.open { display: block; }
+  .info-box {
+    background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px;
+    padding: 14px 18px; margin-bottom: 20px; font-size: 13px; color: #1e40af;
+  }
+  .info-box i { margin-right: 6px; }
+  .empty-state {
+    text-align: center; padding: 60px 20px; color: #94a3b8;
+  }
+  .empty-state i { font-size: 48px; margin-bottom: 12px; display: block; }
+  .btn-export {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 16px; border-radius: 8px; border: 1px solid var(--border);
+    background: #16a34a; color: #fff; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: background .15s;
+  }
+  .btn-export:hover { background: #15803d; }
+  .btn-export:disabled { opacity: .5; cursor: not-allowed; }
+{% endblock %}
+
+{% block content %}
+<div class="info-box">
+  <i class="fa fa-circle-info"></i>
+  Esta página exibe categorias de erros que <strong>não fazem parte da contagem principal da BDGD</strong>,
+  como Posto Fusível SC, Vão Secundário, entre outros. Estes dados existem no banco mas foram excluídos do painel principal.
+</div>
+
+<div class="fora-header">
+  <h3><i class="fa fa-folder-minus" style="color:var(--accent);margin-right:6px;"></i> Categorias Fora da BDGD</h3>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <div class="fora-filter">
+      <select id="filterEmpresa" onchange="loadData()">
+        <option value="">Todas as Empresas</option>
+        <option value="PIRATININGA">Piratininga</option>
+        <option value="SANTA CRUZ">Santa Cruz</option>
+      </select>
+    </div>
+    <button class="btn-export" id="btnExport" onclick="exportarXlsx()">
+      <i class="fa fa-file-excel"></i> Exportar XLSX
+    </button>
+  </div>
+</div>
+
+<div id="catContainer">
+  <div class="empty-state" id="emptyState">
+    <i class="fa fa-check-circle"></i>
+    <p>Nenhuma categoria fora da BDGD encontrada no banco de dados.</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let dataCache = null;
+
+async function loadData() {
+  const empresa = document.getElementById('filterEmpresa').value;
+  const empParam = empresa ? `?empresa=${encodeURIComponent(empresa)}` : '';
+  const resp = await fetch(`/api/casos-fora-bdgd-data${empParam}`);
+  const data = await resp.json();
+  dataCache = data;
+  renderCategorias(data);
+}
+
+function renderCategorias(data) {
+  const container = document.getElementById('catContainer');
+  const empty = document.getElementById('emptyState');
+
+  if (!data.categorias || data.categorias.length === 0) {
+    container.innerHTML = '';
+    container.appendChild(empty);
+    empty.style.display = '';
+    return;
+  }
+
+  let html = '';
+  data.categorias.forEach((cat, idx) => {
+    const subs = data.subcategorias[cat.categoria] || [];
+    const displayName = cat.categoria.replace(/^Erros_/, '').replace(/_/g, ' ');
+    html += `
+    <div class="cat-card">
+      <div class="cat-card-title" onclick="toggleDetail(${idx})" id="catTitle${idx}">
+        <i class="fa fa-chevron-right"></i>
+        <span>${displayName}</span>
+        <span style="font-size:11px;color:#94a3b8;font-weight:400;margin-left:auto;">${cat.categoria}</span>
+      </div>
+      <div class="cat-kpis">
+        <div class="cat-kpi"><div class="kv" style="color:#3b82f6;">${cat.total}</div><div class="kl">Total</div></div>
+        <div class="cat-kpi"><div class="kv" style="color:#f59e0b;">${cat.pendentes}</div><div class="kl">Pendentes</div></div>
+        <div class="cat-kpi"><div class="kv" style="color:#6366f1;">${cat.em_tratamento}</div><div class="kl">Em Tratativa</div></div>
+        <div class="cat-kpi"><div class="kv" style="color:#22c55e;">${cat.resolvidos}</div><div class="kl">Resolvidos</div></div>
+        <div class="cat-kpi"><div class="kv" style="color:#a855f7;">${cat.justificados}</div><div class="kl">Justificados</div></div>
+      </div>
+      <div class="sub-detail" id="subDetail${idx}">
+        <div class="sub-table-wrap">
+          <table class="mini-table">
+            <thead>
+              <tr>
+                <th>Subcategoria</th>
+                <th style="width:90px;text-align:right;">Justificados</th>
+                <th style="width:100px;text-align:right;">Em Tratativa</th>
+                <th style="width:90px;text-align:right;">Pendentes</th>
+                <th style="width:80px;text-align:right;">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${subs.map(s => `
+                <tr>
+                  <td><i class="fa fa-exclamation-triangle fa-xs" style="color:#f59e0b;margin-right:6px;"></i> ${s.subcategoria}</td>
+                  <td style="text-align:right;">${(s.justificados || 0) > 0 ? `<span style="color:#a855f7;font-weight:600;">${s.justificados}</span>` : '<span style="color:#cbd5e1;">0</span>'}</td>
+                  <td style="text-align:right;">${(s.em_tratamento || 0) > 0 ? `<span class="status-badge status-em_tratamento">${s.em_tratamento}</span>` : '<span style="color:#cbd5e1;">0</span>'}</td>
+                  <td style="text-align:right;">${(s.pendentes || 0) > 0 ? `<span class="status-badge status-pendente">${s.pendentes}</span>` : '<span style="color:#cbd5e1;">0</span>'}</td>
+                  <td style="text-align:right;"><strong>${s.total}</strong></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+  });
+  container.innerHTML = html;
+}
+
+function toggleDetail(idx) {
+  const title = document.getElementById(`catTitle${idx}`);
+  const detail = document.getElementById(`subDetail${idx}`);
+  title.classList.toggle('open');
+  detail.classList.toggle('open');
+}
+
+async function exportarXlsx() {
+  const empresa = document.getElementById('filterEmpresa').value;
+  if (!empresa) {
+    alert('Selecione uma empresa para exportar.');
+    return;
+  }
+  const btn = document.getElementById('btnExport');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Exportando...';
+  try {
+    const resp = await fetch(`/api/exportar-fora-bdgd?empresa=${encodeURIComponent(empresa)}`);
+    if (!resp.ok) {
+      const err = await resp.json();
+      alert(err.error || 'Erro ao exportar');
+      return;
+    }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Casos_Fora_BDGD_${empresa}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch(e) { alert('Erro ao exportar: ' + e.message); }
+  finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa fa-file-excel"></i> Exportar XLSX';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadData);
+</script>
+{% endblock %}

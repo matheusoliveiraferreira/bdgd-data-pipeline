@@ -1,0 +1,61 @@
+﻿# Segredos e configuraÃ§Ãµes locais
+.env
+.env.*
+!.env.example
+*secret*
+credentials*.json
+service-account*.json
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Bancos e dados locais
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.mdb
+*.accdb
+data/
+dados/
+database/
+databases/
+backups/
+uploads/
+
+# DependÃªncias, caches e builds
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+node_modules/
+dist/
+build/
+*.log
+
+# Arquivos de trabalho e pacotes
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.zip
+*.7z
+*.rar
+
+# Diagnóstico e automações dependentes de infraestrutura privada
+debug_gsa/
+ARQUIVOS/
+scripts/
+img/
+img_bdgd/
+*.txt
+.run-*.log
+correcao_*.py
+extracao_*.py
+gerar_*.py
+login_*.py
+DOCUMENTACAO_BDGD_GOVERNANCA.md
+static/uploads_consumidor/

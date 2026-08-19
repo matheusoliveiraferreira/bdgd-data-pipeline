@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Identificação de Erros{% endblock %}
+{% block page_title %}Identificação de Erros{% endblock %}
+{% block breadcrumb %}/ Área Responsável e Origem dos Erros{% endblock %}
+
+{% block extra_css %}
+  .ie-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 16px; margin-bottom: 24px; }
+  .ie-kpi {
+    background: var(--card); border-radius: 12px; padding: 18px 20px;
+    border: 1px solid var(--border); text-align: center;
+  }
+  .ie-kpi .ie-icon { font-size: 20px; margin-bottom: 8px; }
+  .ie-kpi .ie-val { font-size: 28px; font-weight: 800; line-height: 1; }
+  .ie-kpi .ie-lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase;
+    letter-spacing: .5px; font-weight: 600; margin-top: 4px; }
+
+  .emp-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+  .area-tag {
+    display: inline-block; padding: 3px 10px; border-radius: 6px;
+    font-size: 10.5px; font-weight: 600; background: #f3e8ff; color: #7c3aed;
+  }
+
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+{% endblock %}
+
+{% block content %}
+<!-- KPIs -->
+<div class="ie-kpi-grid">
+  <div class="ie-kpi">
+    <div class="ie-icon" style="color:#475569;"><i class="fa fa-magnifying-glass-chart"></i></div>
+    <div class="ie-val" id="ieTotal" style="color:#1e293b;">—</div>
+    <div class="ie-lbl">Registros Importados</div>
+  </div>
+  <div class="ie-kpi">
+    <div class="ie-icon" style="color:#475569;"><i class="fa fa-building"></i></div>
+    <div class="ie-val" id="ieAreas" style="color:#1e293b;">—</div>
+    <div class="ie-lbl">Áreas Identificadas</div>
+  </div>
+  <div class="ie-kpi">
+    <div class="ie-icon" style="color:#475569;"><i class="fa fa-user-tag"></i></div>
+    <div class="ie-val" id="ieUsuarios" style="color:#1e293b;">—</div>
+    <div class="ie-lbl">Usuários Identificados</div>
+  </div>
+  <div class="ie-kpi">
+    <div class="ie-icon" style="color:#475569;"><i class="fa fa-layer-group"></i></div>
+    <div class="ie-val" id="ieCategorias" style="color:#1e293b;">—</div>
+    <div class="ie-lbl">Categorias Afetadas</div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="chart-row">
+  <div class="card-panel">
+    <div class="cp-title"><i class="fa fa-building" style="color:#7c3aed;"></i> Erros por Área Responsável</div>
+    <div class="cp-sub">Quais áreas geraram mais erros</div>
+    <canvas id="chartAreas" height="250"></canvas>
+  </div>
+  <div class="card-panel">
+    <div class="cp-title"><i class="fa fa-user-tag" style="color:#f97316;"></i> Erros por Usuário Responsável</div>
+    <div class="cp-sub">Quem gerou os erros identificados</div>
+    <canvas id="chartUsuarios" height="250"></canvas>
+  </div>
+</div>
+
+<!-- Data Table -->
+<div class="card-panel" style="padding:0;overflow:hidden;">
+  <div style="padding:16px 20px;border-bottom:1px solid var(--border);">
+    <div class="cp-title" style="margin-bottom:0;"><i class="fa fa-table" style="color:var(--accent);"></i> Registros de Identificação</div>
+  </div>
+  <div style="max-height:500px;overflow:auto;">
+    <table class="mini-table" id="ieTable">
+      <thead>
+        <tr>
+          <th>Categoria</th>
+          <th>Subcategoria</th>
+          <th>Empresa</th>
+          <th>Identificador</th>
+          <th>Área Responsável</th>
+          <th>Usuário Responsável</th>
+          <th>Origem</th>
+          <th>Data</th>
+        </tr>
+      </thead>
+      <tbody id="ieTableBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let chartAreas = null;
+let chartUsuarios = null;
+
+async function loadData() {
+  const resp = await fetch('/api/identificacao-data');
+  const data = await resp.json();
+  const items = data.identificacoes || [];
+
+  document.getElementById('ieTotal').textContent = items.length;
+
+  const areas = [...new Set(items.map(i => i.area_responsavel).filter(Boolean))];
+  const usuarios = [...new Set(items.map(i => i.usuario_responsavel).filter(Boolean))];
+  const categorias = [...new Set(items.map(i => i.categoria).filter(Boolean))];
+
+  document.getElementById('ieAreas').textContent = areas.length;
+  document.getElementById('ieUsuarios').textContent = usuarios.length;
+  document.getElementById('ieCategorias').textContent = categorias.length;
+
+  renderTable(items);
+  renderAreaChart(items, areas);
+  renderUserChart(items, usuarios);
+}
+
+function getEmpStyle(emp) {
+  if (emp === 'PIRATININGA') return 'background:#fff7ed;color:#f97316;';
+  return 'background:#f0fdf4;color:#16a34a;';
+}
+
+function renderTable(items) {
+  const tbody = document.getElementById('ieTableBody');
+  if (items.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:40px;">Nenhum registro disponível. Os dados são gerados internamente via script.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = items.map(i => `
+    <tr>
+      <td><strong>${i.categoria || '—'}</strong></td>
+      <td>${i.subcategoria || '—'}</td>
+      <td><span class="emp-tag" style="${getEmpStyle(i.empresa)}">${i.empresa || '—'}</span></td>
+      <td><code style="font-size:10.5px;background:#f1f5f9;padding:1px 5px;border-radius:4px;">${i.identificador || '—'}</code></td>
+      <td>${i.area_responsavel ? `<span class="area-tag">${i.area_responsavel}</span>` : '—'}</td>
+      <td style="font-weight:600;">${i.usuario_responsavel || '—'}</td>
+      <td style="font-size:11px;">${i.origem || '—'}</td>
+      <td style="font-size:11px;color:#64748b;">${i.data_ocorrencia ? new Date(i.data_ocorrencia).toLocaleDateString('pt-BR') : '—'}</td>
+    </tr>
+  `).join('');
+}
+
+function renderAreaChart(items, areas) {
+  if (areas.length === 0) return;
+  const counts = areas.map(a => items.filter(i => i.area_responsavel === a).length);
+  const sorted = areas.map((a,i) => ({area:a, count:counts[i]})).sort((a,b) => b.count - a.count).slice(0,10);
+
+  if (chartAreas) chartAreas.destroy();
+  chartAreas = new Chart(document.getElementById('chartAreas'), {
+    type: 'bar',
+    data: {
+      labels: sorted.map(s => s.area),
+      datasets: [{ data: sorted.map(s => s.count), backgroundColor: '#7c3aed', borderRadius: 4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+      plugins: {
+        legend: { display: false },
+        datalabels: { anchor: 'end', align: 'right', color: '#475569', font: { weight: 'bold', size: 10 } }
+      },
+      scales: { x: { grid: { color: '#f1f5f9' } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } }
+    },
+    plugins: [ChartDataLabels]
+  });
+}
+
+function renderUserChart(items, usuarios) {
+  if (usuarios.length === 0) return;
+  const counts = usuarios.map(u => items.filter(i => i.usuario_responsavel === u).length);
+  const sorted = usuarios.map((u,i) => ({user:u, count:counts[i]})).sort((a,b) => b.count - a.count).slice(0,10);
+
+  if (chartUsuarios) chartUsuarios.destroy();
+  chartUsuarios = new Chart(document.getElementById('chartUsuarios'), {
+    type: 'bar',
+    data: {
+      labels: sorted.map(s => s.user),
+      datasets: [{ data: sorted.map(s => s.count), backgroundColor: '#f97316', borderRadius: 4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+      plugins: {
+        legend: { display: false },
+        datalabels: { anchor: 'end', align: 'right', color: '#475569', font: { weight: 'bold', size: 10 } }
+      },
+      scales: { x: { grid: { color: '#f1f5f9' } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } }
+    },
+    plugins: [ChartDataLabels]
+  });
+}
+
+loadData();
+</script>
+{% endblock %}

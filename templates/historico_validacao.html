@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Histórico e Validação{% endblock %}
+{% block page_title %}Histórico e Validação{% endblock %}
+{% block breadcrumb %}/ Auditoria GISD e Validação de Resoluções{% endblock %}
+
+{% block extra_css %}
+  .hv-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 16px; margin-bottom: 24px; }
+  .hv-kpi {
+    background: var(--card); border-radius: 12px; padding: 18px 20px;
+    border: 1px solid var(--border); text-align: center;
+  }
+  .hv-kpi .hv-icon { font-size: 20px; margin-bottom: 8px; }
+  .hv-kpi .hv-val { font-size: 28px; font-weight: 800; line-height: 1; }
+  .hv-kpi .hv-lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase;
+    letter-spacing: .5px; font-weight: 600; margin-top: 4px; }
+
+  .tab-btns { display: flex; gap: 0; margin-bottom: 20px; }
+  .tab-btn {
+    padding: 10px 20px; font-size: 13px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card); color: #475569;
+  }
+  .tab-btn:first-child { border-radius: 8px 0 0 8px; }
+  .tab-btn:last-child { border-radius: 0 8px 8px 0; }
+  .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .val-badge { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 10.5px; font-weight: 600; }
+  .val-sim { background: #dcfce7; color: #166534; }
+  .val-nao { background: #fef3c7; color: #92400e; }
+
+  .emp-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+{% endblock %}
+
+{% block content %}
+<!-- KPIs -->
+<div class="hv-kpi-grid">
+  <div class="hv-kpi">
+    <div class="hv-icon" style="color:#475569;"><i class="fa fa-circle-check"></i></div>
+    <div class="hv-val" id="hvResolvidos" style="color:#1e293b;">—</div>
+    <div class="hv-lbl">Resolvidos no Sistema</div>
+  </div>
+  <div class="hv-kpi">
+    <div class="hv-icon" style="color:#475569;"><i class="fa fa-clipboard-check"></i></div>
+    <div class="hv-val" id="hvValidacoes" style="color:#1e293b;">—</div>
+    <div class="hv-lbl">Registros de Auditoria</div>
+  </div>
+  <div class="hv-kpi">
+    <div class="hv-icon" style="color:#475569;"><i class="fa fa-check-double"></i></div>
+    <div class="hv-val" id="hvValidados" style="color:#1e293b;">—</div>
+    <div class="hv-lbl">Validados</div>
+  </div>
+  <div class="hv-kpi">
+    <div class="hv-icon" style="color:#475569;"><i class="fa fa-clock"></i></div>
+    <div class="hv-val" id="hvPendentes" style="color:#1e293b;">—</div>
+    <div class="hv-lbl">Pendentes Validação</div>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="tab-btns">
+  <div class="tab-btn active" onclick="switchTab('resolvidos', this)">
+    <i class="fa fa-check-circle fa-sm"></i> Casos Resolvidos
+  </div>
+  <div class="tab-btn" onclick="switchTab('auditoria', this)">
+    <i class="fa fa-clipboard-check fa-sm"></i> Auditoria GISD
+  </div>
+</div>
+
+<!-- Data Table -->
+<div class="card-panel" style="padding:0;overflow:hidden;">
+  <div style="max-height:500px;overflow:auto;">
+    <table class="mini-table" id="hvTable">
+      <thead id="hvTableHead"></thead>
+      <tbody id="hvTableBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let hvData = null;
+let currentTab = 'resolvidos';
+
+async function loadData() {
+  const resp = await fetch('/api/validacao-data');
+  hvData = await resp.json();
+
+  const resCount = hvData.resolvidos ? hvData.resolvidos.length : 0;
+  const valCount = hvData.validacoes ? hvData.validacoes.length : 0;
+  const validados = hvData.validacoes ? hvData.validacoes.filter(v => v.validado).length : 0;
+
+  document.getElementById('hvResolvidos').textContent = resCount;
+  document.getElementById('hvValidacoes').textContent = valCount;
+  document.getElementById('hvValidados').textContent = validados;
+  document.getElementById('hvPendentes').textContent = valCount - validados;
+
+  renderTable();
+}
+
+function switchTab(tab, el) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderTable();
+}
+
+function getEmpStyle(emp) {
+  if (emp === 'PIRATININGA') return 'background:#fff7ed;color:#f97316;';
+  return 'background:#f0fdf4;color:#16a34a;';
+}
+
+function renderTable() {
+  const thead = document.getElementById('hvTableHead');
+  const tbody = document.getElementById('hvTableBody');
+
+  if (currentTab === 'resolvidos') {
+    thead.innerHTML = `<tr><th>Fonte</th><th>Categoria / Object</th><th>Subcategoria / Evento</th><th>Empresa</th><th>Identificador</th><th>Resolvido / Usuário</th><th>Data</th></tr>`;
+    const items = hvData.resolvidos || [];
+    if (items.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:40px;">Nenhum caso resolvido ainda</td></tr>';
+      return;
+    }
+    tbody.innerHTML = items.map(r => {
+      const fonteBadge = r.fonte === 'BDGD'
+        ? '<span class="emp-tag" style="background:#ede9fe;color:#7c3aed;">BDGD</span>'
+        : '<span class="emp-tag" style="background:#dbeafe;color:#1e40af;">Plataforma</span>';
+      return `
+      <tr>
+        <td>${fonteBadge}</td>
+        <td><strong>${r.categoria || '—'}</strong></td>
+        <td style="font-size:11px;max-width:260px;overflow:hidden;text-overflow:ellipsis;" title="${(r.subcategoria||'').replace(/"/g,'&quot;')}">${r.subcategoria || '—'}</td>
+        <td><span class="emp-tag" style="${getEmpStyle(r.empresa)}">${r.empresa || '—'}</span></td>
+        <td><code style="font-size:10.5px;background:#f1f5f9;padding:1px 5px;border-radius:4px;">${r.identificador || '—'}</code></td>
+        <td>${r.resolvido_por || '—'}</td>
+        <td style="font-size:11px;color:#64748b;">${r.data_atualizacao ? new Date(r.data_atualizacao).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—'}</td>
+      </tr>`;
+    }).join('');
+  } else {
+    thead.innerHTML = `<tr><th>Categoria</th><th>Subcategoria</th><th>Empresa</th><th>Identificador</th><th>Resolvido Por</th><th>Fonte</th><th>Validado</th><th>Observação</th></tr>`;
+    const items = hvData.validacoes || [];
+    if (items.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:40px;">Nenhum registro de auditoria disponível. Os dados são gerados internamente via script.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = items.map(v => `
+      <tr>
+        <td><strong>${v.categoria || '—'}</strong></td>
+        <td>${v.subcategoria || '—'}</td>
+        <td><span class="emp-tag" style="${getEmpStyle(v.empresa)}">${v.empresa || '—'}</span></td>
+        <td><code style="font-size:10.5px;background:#f1f5f9;padding:1px 5px;border-radius:4px;">${v.identificador || '—'}</code></td>
+        <td>${v.resolvido_por || '—'}</td>
+        <td style="font-size:11px;">${v.fonte || 'GISD'}</td>
+        <td><span class="val-badge ${v.validado ? 'val-sim' : 'val-nao'}">${v.validado ? 'SIM' : 'NÃO'}</span></td>
+        <td style="font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis;">${v.observacao || '—'}</td>
+      </tr>
+    `).join('');
+  }
+}
+
+loadData();
+</script>
+{% endblock %}

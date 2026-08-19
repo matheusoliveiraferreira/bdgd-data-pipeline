@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BDGD – Dashboard Gerencial</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --sw: 240px; --primary: #1a3a5c; --accent: #2563eb;
+      --sh: rgba(255,255,255,.10); --sa: #2d6a9f; --topbar: 60px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #f0f4f8; color: #1e293b; }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      position: fixed; top: 0; left: 0; width: var(--sw); height: 100vh;
+      background: var(--primary); display: flex; flex-direction: column;
+      z-index: 1000; overflow-y: auto;
+    }
+    .sb-logo { padding: 20px 16px 14px; border-bottom: 1px solid var(--sh); }
+    .sb-logo .brand { font-size: 13px; font-weight: 700; color: #fff; letter-spacing: .4px; }
+    .sb-logo .sub   { font-size: 10px; color: rgba(255,255,255,.45); margin-top: 2px; }
+    .sb-logo .env   { display: inline-block; background: #16a34a; color: #fff; font-size: 9px;
+                      padding: 2px 7px; border-radius: 10px; font-weight: 600; margin-top: 6px; }
+    .sb-sec  { font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+               color: rgba(255,255,255,.3); padding: 16px 16px 4px; font-weight: 600; }
+    .sb-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+               color: rgba(255,255,255,.7); text-decoration: none; font-size: 13.5px;
+               transition: background .15s, color .15s; }
+    .sb-item:hover { background: rgba(255,255,255,.07); color: #fff; }
+    .sb-item.active { background: var(--sa); color: #fff; font-weight: 600; }
+    .sb-item .ic { width: 18px; text-align: center; font-size: 13px; }
+    .sb-item .cnt { margin-left: auto; background: #dc2626; color: #fff;
+                    font-size: 10px; padding: 1px 6px; border-radius: 10px; font-weight: 600; }
+    .sb-foot { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--sh);
+               display: flex; align-items: center; gap: 10px; }
+    .sb-foot .av { width: 32px; height: 32px; border-radius: 50%; background: var(--sa);
+                   color: #fff; display: flex; align-items: center; justify-content: center;
+                   font-size: 13px; font-weight: 700; }
+    .sb-foot .nm { font-size: 12px; color: #fff; font-weight: 600; }
+    .sb-foot .rl { font-size: 10px; color: rgba(255,255,255,.4); }
+
+    /* ── MAIN ── */
+    .main { margin-left: var(--sw); min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* ── TOPBAR ── */
+    .topbar { height: var(--topbar); background: #fff; border-bottom: 1px solid #e2e8f0;
+              display: flex; align-items: center; padding: 0 24px; gap: 14px;
+              position: sticky; top: 0; z-index: 999; }
+    .topbar .title { font-size: 15px; font-weight: 600; }
+    .topbar .bc    { font-size: 12px; color: #94a3b8; margin-left: 4px; }
+    .search-wrap   { margin-left: auto; position: relative; }
+    .search-wrap input { border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc;
+                         padding: 6px 12px 6px 32px; font-size: 13px; width: 260px; outline: none; }
+    .search-wrap .fa { position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+                       color: #94a3b8; font-size: 12px; }
+    .etl-ok { background: #dcfce7; color: #16a34a; border-radius: 6px;
+              padding: 4px 10px; font-size: 11px; font-weight: 600;
+              display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .icon-btn { width: 36px; height: 36px; border-radius: 8px; border: 1px solid #e2e8f0;
+                background: #f8fafc; display: flex; align-items: center; justify-content: center;
+                color: #64748b; cursor: pointer; position: relative; }
+    .icon-btn .dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px;
+                     border-radius: 50%; background: #dc2626; border: 2px solid #fff; }
+
+    /* ── CONTENT ── */
+    .content { padding: 24px; }
+
+    /* alert strip */
+    .alert-strip { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px;
+                   padding: 10px 16px; margin-bottom: 20px;
+                   display: flex; align-items: flex-start; gap: 10px; }
+    .alert-strip .al-list { flex: 1; }
+    .al-item { font-size: 12.5px; color: #7f1d1d; margin-bottom: 2px; }
+    .al-item:last-child { margin-bottom: 0; }
+
+    /* KPI grid */
+    .kpi-grid { display: grid; grid-template-columns: repeat(5,1fr); gap: 16px; margin-bottom: 24px; }
+    .kpi-card { background: #fff; border-radius: 10px; padding: 18px 20px;
+                border: 1px solid #e2e8f0; border-left: 4px solid transparent; }
+    .kpi-card .lbl { font-size: 11px; color: #64748b; text-transform: uppercase;
+                     letter-spacing: .5px; font-weight: 600; }
+    .kpi-card .val { font-size: 30px; font-weight: 700; line-height: 1.1; margin: 6px 0 4px; }
+    .kpi-card .dlt { font-size: 11px; display: flex; align-items: center; gap: 4px; }
+    .k-total      { border-left-color: #1a3a5c; } .k-total .val      { color: #1a3a5c; }
+    .k-novo       { border-left-color: #2563eb; } .k-novo .val       { color: #2563eb; }
+    .k-antigo     { border-left-color: #ea580c; } .k-antigo .val     { color: #ea580c; }
+    .k-recorrente { border-left-color: #dc2626; } .k-recorrente .val { color: #dc2626; }
+    .k-resolvido  { border-left-color: #16a34a; } .k-resolvido .val  { color: #16a34a; }
+    .up   { color: #dc2626; } .down { color: #16a34a; } .flat { color: #94a3b8; }
+
+    /* charts */
+    .row-charts  { display: grid; grid-template-columns: 1fr 320px; gap: 16px; margin-bottom: 24px; }
+    .row-charts2 { display: grid; grid-template-columns: 2fr 1fr;   gap: 16px; margin-bottom: 24px; }
+    .chart-card  { background: #fff; border-radius: 10px; padding: 20px; border: 1px solid #e2e8f0; }
+    .cc-title { font-size: 13.5px; font-weight: 600; margin-bottom: 4px; }
+    .cc-sub   { font-size: 11px; color: #94a3b8; margin-bottom: 14px; }
+
+    /* ranking */
+    .rank-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .rank-tbl th { color: #64748b; font-weight: 600; font-size: 11px; text-transform: uppercase;
+                   letter-spacing: .5px; padding: 0 0 8px; border-bottom: 1px solid #e2e8f0; }
+    .rank-tbl td { padding: 9px 0; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .rank-tbl tr:last-child td { border: none; }
+    .rn { width: 26px; height: 26px; border-radius: 6px; background: #f0f4f8;
+          display: inline-flex; align-items: center; justify-content: center;
+          font-size: 11px; font-weight: 700; color: #475569; }
+    .rn.r1 { background: #fef3c7; color: #92400e; }
+    .rn.r2 { background: #e2e8f0; color: #334155; }
+    .rn.r3 { background: #fef9c3; color: #713f12; }
+    .pb { background: #e2e8f0; border-radius: 99px; height: 5px; overflow: hidden; width: 80px; }
+    .pb .fill { background: var(--accent); height: 100%; border-radius: 99px; }
+    .pb .fill.d { background: #dc2626; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════ SIDEBAR ═══════ -->
+<nav class="sidebar">
+  <div class="sb-logo">
+    <div class="brand">BDGD Governança</div>
+    <div class="sub">Sistema de Qualidade de Dados</div>
+    <span class="env">● DADOS MOCK</span>
+  </div>
+
+  <div class="sb-sec">Principal</div>
+  <a class="sb-item active" href="dashboard.html">
+    <span class="ic"><i class="fa fa-gauge"></i></span> Dashboard
+  </a>
+  <a class="sb-item" href="operacional.html">
+    <span class="ic"><i class="fa fa-table-list"></i></span> Tela Operacional
+    <span class="cnt">234</span>
+  </a>
+
+  <div class="sb-sec">Análises</div>
+  <a class="sb-item" href="#">
+    <span class="ic"><i class="fa fa-trophy"></i></span> Ranking
+  </a>
+  <a class="sb-item" href="#">
+    <span class="ic"><i class="fa fa-bell"></i></span> Alertas
+    <span class="cnt">3</span>
+  </a>
+  <a class="sb-item" href="#">
+    <span class="ic"><i class="fa fa-chart-line"></i></span> Evolução Histórica
+  </a>
+
+  <div class="sb-sec">Administração</div>
+  <a class="sb-item" href="#">
+    <span class="ic"><i class="fa fa-users"></i></span> Usuários
+  </a>
+  <a class="sb-item" href="#">
+    <span class="ic"><i class="fa fa-shield-halved"></i></span> Auditoria
+  </a>
+  <a class="sb-item" href="#">
+    <span class="ic"><i class="fa fa-gears"></i></span> Configurações
+  </a>
+
+  <div class="sb-foot">
+    <div class="av">VC</div>
+    <div>
+      <div class="nm">Você</div>
+      <div class="rl">Administrador</div>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══════ MAIN ═══════ -->
+<div class="main">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div>
+      <span class="title">Dashboard Gerencial</span>
+      <span class="bc">/ Visão Geral</span>
+    </div>
+    <span class="etl-ok"><i class="fa fa-circle-check"></i> ETL executado hoje às 06:32</span>
+    <div class="search-wrap">
+      <i class="fa fa-search"></i>
+      <input type="text" placeholder="Buscar equipamento, alimentador, município...">
+    </div>
+    <div class="icon-btn"><i class="fa fa-bell fa-sm"></i><div class="dot"></div></div>
+    <div class="icon-btn" title="Forçar ETL"><i class="fa fa-arrow-rotate-right fa-sm"></i></div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- ALERTAS -->
+    <div class="alert-strip">
+      <i class="fa fa-triangle-exclamation" style="color:#dc2626;margin-top:2px;"></i>
+      <div class="al-list">
+        <div class="al-item">⚠ <strong>47 erros</strong> com mais de 90 dias sem resolução na regional <strong>Norte</strong></div>
+        <div class="al-item">⚠ <strong>Erros_Consumidor</strong> apresentou aumento de 23% nos últimos 7 dias</div>
+        <div class="al-item">⚠ <strong>12 erros</strong> no alimentador <strong>AL-0371</strong> (Erros_Poste) sem responsável atribuído</div>
+      </div>
+      <a href="#" style="font-size:11px;color:#7f1d1d;white-space:nowrap;text-decoration:none;margin-top:2px;">Ver todos →</a>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card k-total">
+        <div class="lbl">Total Ativos</div>
+        <div class="val">1.847</div>
+        <div class="dlt up"><i class="fa fa-arrow-up fa-xs"></i> +89 vs. ontem</div>
+      </div>
+      <div class="kpi-card k-novo">
+        <div class="lbl">Novos (7 dias)</div>
+        <div class="val">234</div>
+        <div class="dlt up"><i class="fa fa-arrow-up fa-xs"></i> +23% vs. semana anterior</div>
+      </div>
+      <div class="kpi-card k-antigo">
+        <div class="lbl">Antigos (&gt;30 dias)</div>
+        <div class="val">423</div>
+        <div class="dlt flat"><i class="fa fa-minus fa-xs"></i> estável</div>
+      </div>
+      <div class="kpi-card k-recorrente">
+        <div class="lbl">Recorrentes</div>
+        <div class="val">87</div>
+        <div class="dlt down"><i class="fa fa-arrow-down fa-xs"></i> −5 vs. ontem</div>
+      </div>
+      <div class="kpi-card k-resolvido">
+        <div class="lbl">Resolvidos (7 dias)</div>
+        <div class="val">189</div>
+        <div class="dlt down"><i class="fa fa-arrow-up fa-xs"></i> +12% vs. semana anterior</div>
+      </div>
+    </div>
+
+    <!-- CHARTS ROW 1 -->
+    <div class="row-charts">
+      <div class="chart-card">
+        <div class="cc-title">Erros Ativos por Categoria</div>
+        <div class="cc-sub">Status ATIVO + ANTIGO + RECORRENTE</div>
+        <canvas id="chCat" height="175"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="cc-title">Distribuição por Regional</div>
+        <div class="cc-sub" style="margin-bottom:8px;">Total de erros ativos</div>
+        <canvas id="chReg" height="210"></canvas>
+      </div>
+    </div>
+
+    <!-- CHARTS ROW 2 + RANKING -->
+    <div class="row-charts2">
+      <div class="chart-card">
+        <div class="cc-title">Evolução Histórica Mensal</div>
+        <div class="cc-sub">Ativos × Resolvidos × Novos por mês</div>
+        <canvas id="chEvol" height="155"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="cc-title" style="margin-bottom:16px;">Top 5 Municípios</div>
+        <table class="rank-tbl">
+          <thead><tr><th>#</th><th>Município</th><th>Erros</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><span class="rn r1">1</span></td><td>Belo Horizonte</td><td><strong>312</strong></td><td><div class="pb"><div class="fill d" style="width:100%"></div></div></td></tr>
+            <tr><td><span class="rn r2">2</span></td><td>Contagem</td><td><strong>198</strong></td><td><div class="pb"><div class="fill" style="width:63%"></div></div></td></tr>
+            <tr><td><span class="rn r3">3</span></td><td>Uberlândia</td><td><strong>175</strong></td><td><div class="pb"><div class="fill" style="width:56%"></div></div></td></tr>
+            <tr><td><span class="rn">4</span></td><td>Betim</td><td><strong>143</strong></td><td><div class="pb"><div class="fill" style="width:46%"></div></div></td></tr>
+            <tr><td><span class="rn">5</span></td><td>Juiz de Fora</td><td><strong>118</strong></td><td><div class="pb"><div class="fill" style="width:38%"></div></div></td></tr>
+          </tbody>
+        </table>
+        <div style="margin-top:16px;">
+          <div class="cc-title" style="margin-bottom:12px;">Top 3 Usuários – Resoluções (mês)</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;gap:10px;font-size:12.5px;">
+              <div style="width:28px;height:28px;border-radius:50%;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;">CO</div>
+              <div style="flex:1;">Carlos Oliveira</div><strong style="color:#16a34a;">67</strong>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;font-size:12.5px;">
+              <div style="width:28px;height:28px;border-radius:50%;background:#7c3aed;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;">AP</div>
+              <div style="flex:1;">Ana Paula</div><strong style="color:#16a34a;">54</strong>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;font-size:12.5px;">
+              <div style="width:28px;height:28px;border-radius:50%;background:#0891b2;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;">MS</div>
+              <div style="flex:1;">Marcos Silva</div><strong style="color:#16a34a;">48</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+Chart.defaults.font.family = "'Segoe UI', sans-serif";
+Chart.defaults.font.size = 12;
+
+// ─── Erros por Categoria ───
+new Chart(document.getElementById('chCat'), {
+  type: 'bar',
+  data: {
+    labels: ['Erros_Consumidor','Erros_Poste','Erros_Vao_Primario','Erros_Ramal',
+             'Erros_Posto_Trafo','Erros_Vao_Secundario','Erros_Posto_Chave',
+             'Erros_Iluminacao_Pub','Erros_Ramal_Subt','Outras (8)'],
+    datasets: [{
+      data: [312, 287, 198, 176, 154, 143, 121, 108, 87, 261],
+      backgroundColor: '#2563eb', borderRadius: 4, hoverBackgroundColor: '#1d4ed8'
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false }, tooltip: { callbacks: {
+      label: ctx => ` ${ctx.parsed.y} erros`
+    }}},
+    scales: {
+      x: { ticks: { font: { size: 10 }, maxRotation: 28 }, grid: { display: false } },
+      y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 } } }
+    }
+  }
+});
+
+// ─── Por Regional ───
+new Chart(document.getElementById('chReg'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Norte','Sul','Leste','Oeste','Centro-Oeste','Triângulo'],
+    datasets: [{
+      data: [387, 312, 298, 276, 241, 333],
+      backgroundColor: ['#2563eb','#16a34a','#f59e0b','#dc2626','#7c3aed','#0891b2'],
+      borderWidth: 2, borderColor: '#fff'
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, boxWidth: 12, padding: 10 } } },
+    cutout: '58%'
+  }
+});
+
+// ─── Evolução Mensal ───
+new Chart(document.getElementById('chEvol'), {
+  type: 'line',
+  data: {
+    labels: ['Set/25','Out/25','Nov/25','Dez/25','Jan/26','Fev/26','Mar/26'],
+    datasets: [
+      { label: 'Ativos',    data: [2100,2050,1980,1920,1890,1870,1847],
+        borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,.08)', tension: .4, fill: true, pointRadius: 3 },
+      { label: 'Novos',     data: [210,195,180,198,220,215,234],
+        borderColor: '#f59e0b', backgroundColor: 'transparent', tension: .4, pointRadius: 3 },
+      { label: 'Resolvidos',data: [120,145,132,158,170,162,189],
+        borderColor: '#16a34a', backgroundColor: 'transparent', tension: .4, borderDash: [5,4], pointRadius: 3 }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { position: 'top', labels: { font: { size: 11 }, boxWidth: 12, padding: 14 } } },
+    scales: {
+      x: { grid: { display: false } },
+      y: { grid: { color: '#f1f5f9' } }
+    }
+  }
+});
+</script>
+</body>
+</html>

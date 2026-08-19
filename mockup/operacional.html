@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BDGD – Tela Operacional</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --sw: 240px; --primary: #1a3a5c; --accent: #2563eb;
+      --sh: rgba(255,255,255,.10); --sa: #2d6a9f;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #f0f4f8; color: #1e293b; }
+
+    /* ── SIDEBAR ── */
+    .sidebar { position: fixed; top: 0; left: 0; width: var(--sw); height: 100vh;
+               background: var(--primary); display: flex; flex-direction: column;
+               z-index: 1000; overflow-y: auto; }
+    .sb-logo { padding: 20px 16px 14px; border-bottom: 1px solid var(--sh); }
+    .sb-logo .brand { font-size: 13px; font-weight: 700; color: #fff; }
+    .sb-logo .sub   { font-size: 10px; color: rgba(255,255,255,.45); margin-top: 2px; }
+    .sb-logo .env   { display: inline-block; background: #16a34a; color: #fff; font-size: 9px;
+                      padding: 2px 7px; border-radius: 10px; font-weight: 600; margin-top: 6px; }
+    .sb-sec  { font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+               color: rgba(255,255,255,.3); padding: 16px 16px 4px; font-weight: 600; }
+    .sb-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+               color: rgba(255,255,255,.7); text-decoration: none; font-size: 13.5px;
+               transition: background .15s, color .15s; }
+    .sb-item:hover { background: rgba(255,255,255,.07); color: #fff; }
+    .sb-item.active { background: var(--sa); color: #fff; font-weight: 600; }
+    .sb-item .ic { width: 18px; text-align: center; font-size: 13px; }
+    .sb-item .cnt { margin-left: auto; background: #dc2626; color: #fff;
+                    font-size: 10px; padding: 1px 6px; border-radius: 10px; font-weight: 600; }
+    .sb-foot { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--sh);
+               display: flex; align-items: center; gap: 10px; }
+    .sb-foot .av { width: 32px; height: 32px; border-radius: 50%; background: var(--sa); color: #fff;
+                   display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+    .sb-foot .nm { font-size: 12px; color: #fff; font-weight: 600; }
+    .sb-foot .rl { font-size: 10px; color: rgba(255,255,255,.4); }
+
+    /* ── MAIN ── */
+    .main { margin-left: var(--sw); min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* ── TOPBAR ── */
+    .topbar { height: 60px; background: #fff; border-bottom: 1px solid #e2e8f0;
+              display: flex; align-items: center; padding: 0 24px; gap: 14px;
+              position: sticky; top: 0; z-index: 999; }
+    .topbar .title { font-size: 15px; font-weight: 600; }
+    .topbar .bc { font-size: 12px; color: #94a3b8; margin-left: 4px; }
+    .etl-ok { background: #dcfce7; color: #16a34a; border-radius: 6px;
+              padding: 4px 10px; font-size: 11px; font-weight: 600;
+              display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .icon-btn { width: 36px; height: 36px; border-radius: 8px; border: 1px solid #e2e8f0;
+                background: #f8fafc; display: flex; align-items: center; justify-content: center;
+                color: #64748b; cursor: pointer; }
+
+    /* ── CONTENT ── */
+    .content { padding: 24px; }
+
+    /* category tabs */
+    .cat-strip { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; }
+    .cat-btn { padding: 5px 12px; border-radius: 6px; border: 1px solid #e2e8f0;
+               background: #fff; font-size: 12px; color: #475569; cursor: pointer;
+               transition: all .15s; white-space: nowrap; }
+    .cat-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .cat-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .cat-btn .n { font-size: 10px; background: rgba(0,0,0,.08); border-radius: 99px;
+                  padding: 0 5px; margin-left: 4px; }
+    .cat-btn.active .n { background: rgba(255,255,255,.25); }
+
+    /* filter card */
+    .filter-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+                   padding: 16px 20px; margin-bottom: 16px; }
+    .filter-card .fc-title { font-size: 12px; font-weight: 600; color: #64748b;
+                              text-transform: uppercase; letter-spacing: .5px; margin-bottom: 12px;
+                              display: flex; align-items: center; gap: 8px; }
+    .filter-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap: 10px; }
+    .f-group label { font-size: 11px; color: #64748b; font-weight: 600; display: block; margin-bottom: 3px; }
+    .f-group select, .f-group input {
+      width: 100%; border: 1px solid #e2e8f0; border-radius: 6px;
+      padding: 6px 8px; font-size: 12.5px; background: #f8fafc; color: #1e293b;
+      outline: none; transition: border .15s; appearance: none;
+    }
+    .f-group select:focus, .f-group input:focus { border-color: var(--accent); background: #fff; }
+    .f-actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+    .btn-filter { padding: 7px 16px; border-radius: 6px; border: none; font-size: 12.5px;
+                  font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .btn-apply  { background: var(--accent); color: #fff; }
+    .btn-apply:hover { background: #1d4ed8; }
+    .btn-clear  { background: #f1f5f9; color: #475569; }
+    .btn-clear:hover { background: #e2e8f0; }
+
+    /* tratativa highlight */
+    .f-group.f-tratativa label { color: var(--accent); }
+    .f-group.f-tratativa select { border-color: #bfdbfe; background: #eff6ff; }
+
+    /* table card */
+    .table-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; }
+    .tc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .tc-title { font-size: 13.5px; font-weight: 600; }
+    .tc-count { background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 600;
+                padding: 2px 8px; border-radius: 99px; }
+    .tc-actions { margin-left: auto; display: flex; gap: 8px; }
+    .btn-export { padding: 6px 12px; border-radius: 6px; border: 1px solid #e2e8f0;
+                  background: #f8fafc; font-size: 12px; color: #475569; cursor: pointer;
+                  display: flex; align-items: center; gap: 5px; font-weight: 500; }
+    .btn-export:hover { background: #f1f5f9; }
+    .btn-export.excel { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; }
+    .btn-export.excel:hover { background: #dcfce7; }
+
+    /* status badges */
+    .bs { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .s-novo       { background: #dbeafe; color: #1e40af; }
+    .s-ativo      { background: #fef3c7; color: #92400e; }
+    .s-antigo     { background: #ffedd5; color: #9a3412; }
+    .s-recorrente { background: #fee2e2; color: #991b1b; }
+    .s-resolvido  { background: #dcfce7; color: #166534; }
+
+    /* user chip */
+    .u-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; }
+    .u-av { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center;
+            justify-content: center; font-size: 9px; font-weight: 700; color: #fff; flex-shrink: 0; }
+    .sem-usuario { color: #94a3b8; font-size: 11.5px; font-style: italic; }
+
+    /* datatables overrides */
+    table.dataTable thead th { font-size: 11.5px; font-weight: 600; color: #475569;
+                                text-transform: uppercase; letter-spacing: .4px;
+                                background: #f8fafc; border-bottom: 1px solid #e2e8f0 !important; }
+    table.dataTable tbody tr { cursor: pointer; }
+    table.dataTable tbody tr:hover td { background: #eff6ff !important; }
+    table.dataTable tbody td { font-size: 12.5px; vertical-align: middle; border-color: #f1f5f9; }
+    .dataTables_wrapper .dataTables_length select,
+    .dataTables_wrapper .dataTables_filter input {
+      border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 8px;
+      font-size: 12px; background: #f8fafc; outline: none; }
+    .dataTables_wrapper .dataTables_info,
+    .dataTables_wrapper .dataTables_length,
+    .dataTables_wrapper .dataTables_filter { font-size: 12px; color: #64748b; }
+    .dataTables_wrapper .dataTables_paginate .paginate_button { font-size: 12px !important; }
+    .dataTables_wrapper .dataTables_paginate .paginate_button.current {
+      background: var(--accent) !important; color: #fff !important; border-color: var(--accent) !important; }
+
+    /* ── MODAL HISTÓRICO ── */
+    .modal-header { background: var(--primary); color: #fff; border-bottom: none; border-radius: 10px 10px 0 0; }
+    .modal-header .btn-close { filter: invert(1); }
+    .modal-title { font-size: 14px; font-weight: 600; }
+    .erro-meta { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 20px; }
+    .meta-item label { font-size: 10px; text-transform: uppercase; letter-spacing: .5px;
+                       color: #64748b; font-weight: 600; display: block; margin-bottom: 2px; }
+    .meta-item .val { font-size: 13px; font-weight: 500; }
+
+    /* timeline */
+    .timeline { position: relative; padding-left: 24px; }
+    .timeline::before { content: ''; position: absolute; left: 7px; top: 0; bottom: 0;
+                         width: 2px; background: #e2e8f0; }
+    .tl-item { position: relative; margin-bottom: 18px; }
+    .tl-item:last-child { margin-bottom: 0; }
+    .tl-dot { position: absolute; left: -24px; top: 3px; width: 14px; height: 14px;
+              border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px #e2e8f0; }
+    .tl-dot.novo       { background: #2563eb; }
+    .tl-dot.ativo      { background: #f59e0b; }
+    .tl-dot.antigo     { background: #ea580c; }
+    .tl-dot.recorrente { background: #dc2626; }
+    .tl-dot.resolvido  { background: #16a34a; }
+    .tl-date { font-size: 11px; color: #94a3b8; margin-bottom: 2px; }
+    .tl-title { font-size: 13px; font-weight: 600; }
+    .tl-body { font-size: 12px; color: #475569; margin-top: 2px; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════ SIDEBAR ═══════ -->
+<nav class="sidebar">
+  <div class="sb-logo">
+    <div class="brand">BDGD Governança</div>
+    <div class="sub">Sistema de Qualidade de Dados</div>
+    <span class="env">● DADOS MOCK</span>
+  </div>
+
+  <div class="sb-sec">Principal</div>
+  <a class="sb-item" href="dashboard.html">
+    <span class="ic"><i class="fa fa-gauge"></i></span> Dashboard
+  </a>
+  <a class="sb-item active" href="operacional.html">
+    <span class="ic"><i class="fa fa-table-list"></i></span> Tela Operacional
+    <span class="cnt">234</span>
+  </a>
+
+  <div class="sb-sec">Análises</div>
+  <a class="sb-item" href="#">
+    <span class="ic"><i class="fa fa-trophy"></i></span> Ranking
+  </a>
+  <a class="sb-item" href="#">
+    <span class="ic"><i class="fa fa-bell"></i></span> Alertas
+    <span class="cnt">3</span>
+  </a>
+  <a class="sb-item" href="#">
+    <span class="ic"><i class="fa fa-chart-line"></i></span> Evolução Histórica
+  </a>
+
+  <div class="sb-sec">Administração</div>
+  <a class="sb-item" href="#">
+    <span class="ic"><i class="fa fa-users"></i></span> Usuários
+  </a>
+  <a class="sb-item" href="#">
+    <span class="ic"><i class="fa fa-shield-halved"></i></span> Auditoria
+  </a>
+  <a class="sb-item" href="#">
+    <span class="ic"><i class="fa fa-gears"></i></span> Configurações
+  </a>
+
+  <div class="sb-foot">
+    <div class="av">VC</div>
+    <div>
+      <div class="nm">Você</div>
+      <div class="rl">Administrador</div>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══════ MAIN ═══════ -->
+<div class="main">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div>
+      <span class="title">Tela Operacional</span>
+      <span class="bc">/ Erros_Consumidor</span>
+    </div>
+    <span class="etl-ok"><i class="fa fa-circle-check"></i> ETL executado hoje às 06:32</span>
+    <div class="ms-auto d-flex gap-2">
+      <div class="icon-btn" title="Notificações"><i class="fa fa-bell fa-sm"></i></div>
+      <div class="icon-btn" title="Forçar ETL"><i class="fa fa-arrow-rotate-right fa-sm"></i></div>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- CATEGORY TABS -->
+    <div class="cat-strip" id="catStrip">
+      <button class="cat-btn active" data-cat="Erros_Consumidor">Erros_Consumidor <span class="n">312</span></button>
+      <button class="cat-btn" data-cat="Erros_Iluminacao_Publica">Erros_Iluminacao_Publica <span class="n">108</span></button>
+      <button class="cat-btn" data-cat="Erros_Poste">Erros_Poste <span class="n">287</span></button>
+      <button class="cat-btn" data-cat="Erros_Posto_Capacitor">Erros_Posto_Capacitor <span class="n">43</span></button>
+      <button class="cat-btn" data-cat="Erros_Posto_Chave">Erros_Posto_Chave <span class="n">121</span></button>
+      <button class="cat-btn" data-cat="Erros_Posto_Chave_Fusivel">Erros_Posto_Chave_Fusivel <span class="n">67</span></button>
+      <button class="cat-btn" data-cat="Erros_Posto_Chave_Subterranea">Erros_Posto_Chave_Subt <span class="n">29</span></button>
+      <button class="cat-btn" data-cat="Erros_Posto_Fusivel_SC">Erros_Posto_Fusivel_SC <span class="n">54</span></button>
+      <button class="cat-btn" data-cat="Erros_Posto_Regulador_Tensao">Erros_Posto_Reg_Tensao <span class="n">38</span></button>
+      <button class="cat-btn" data-cat="Erros_Posto_Religador">Erros_Posto_Religador <span class="n">22</span></button>
+      <button class="cat-btn" data-cat="Erros_Posto_Trafo">Erros_Posto_Trafo <span class="n">154</span></button>
+      <button class="cat-btn" data-cat="Erros_Posto_Trafo_Subt">Erros_Posto_Trafo_Subt <span class="n">41</span></button>
+      <button class="cat-btn" data-cat="Erros_Ramal">Erros_Ramal <span class="n">176</span></button>
+      <button class="cat-btn" data-cat="Erros_Ramal_Subterraneo">Erros_Ramal_Subterraneo <span class="n">87</span></button>
+      <button class="cat-btn" data-cat="Erros_Vao_Primario">Erros_Vao_Primario <span class="n">198</span></button>
+      <button class="cat-btn" data-cat="Erros_Vao_Secundario">Erros_Vao_Secundario <span class="n">143</span></button>
+      <button class="cat-btn" data-cat="Erros_Vao_Secundario_Subt">Erros_Vao_Sec_Subt <span class="n">57</span></button>
+    </div>
+
+    <!-- FILTROS -->
+    <div class="filter-card">
+      <div class="fc-title">
+        <i class="fa fa-filter" style="color:var(--accent);"></i> Filtros
+        <span style="font-size:11px;background:#f1f5f9;padding:2px 8px;border-radius:99px;color:#64748b;font-weight:400;">3 ativos</span>
+      </div>
+      <div class="filter-row">
+        <div class="f-group">
+          <label>Tipo de Erro</label>
+          <select id="fTipo">
+            <option value="">Todos</option>
+            <option>CONSUMIDOR_SEM_TRAFO</option>
+            <option>CONSUMIDOR_FORA_REDE</option>
+            <option>CONSUMIDOR_DUPLICADO</option>
+            <option>FASES_INCONSISTENTES</option>
+            <option>CARGA_NEGATIVA</option>
+          </select>
+        </div>
+        <div class="f-group">
+          <label>Status</label>
+          <select id="fStatus">
+            <option value="">Todos</option>
+            <option>NOVO</option>
+            <option selected>ATIVO</option>
+            <option>ANTIGO</option>
+            <option>RECORRENTE</option>
+            <option>RESOLVIDO</option>
+          </select>
+        </div>
+        <div class="f-group">
+          <label>Regional</label>
+          <select id="fRegional">
+            <option value="">Todas</option>
+            <option>Norte</option>
+            <option>Sul</option>
+            <option>Leste</option>
+            <option>Oeste</option>
+            <option>Centro-Oeste</option>
+            <option>Triângulo</option>
+          </select>
+        </div>
+        <div class="f-group">
+          <label>Município</label>
+          <select id="fMunicipio">
+            <option value="">Todos</option>
+            <option>Belo Horizonte</option>
+            <option>Contagem</option>
+            <option>Uberlândia</option>
+            <option>Betim</option>
+            <option>Juiz de Fora</option>
+            <option>Montes Claros</option>
+            <option>Gov. Valadares</option>
+            <option>Uberaba</option>
+          </select>
+        </div>
+        <div class="f-group">
+          <label>Alimentador</label>
+          <select id="fAlimentador">
+            <option value="">Todos</option>
+            <option>AL-0101</option><option>AL-0214</option><option>AL-0371</option>
+            <option>AL-0482</option><option>AL-0553</option><option>AL-0618</option>
+            <option>AL-0724</option><option>AL-0835</option>
+          </select>
+        </div>
+        <div class="f-group">
+          <label>Período – De</label>
+          <input type="date" id="fDe" value="2025-10-01">
+        </div>
+        <div class="f-group">
+          <label>Período – Até</label>
+          <input type="date" id="fAte" value="2026-03-05">
+        </div>
+        <!-- EM TRATATIVA POR -->
+        <div class="f-group f-tratativa">
+          <label><i class="fa fa-user-clock fa-xs"></i> Em Tratativa Por</label>
+          <select id="fTratativa">
+            <option value="">Todos</option>
+            <option value="__sem__">⚠ Sem usuário atribuído</option>
+            <option>Carlos Oliveira</option>
+            <option>Ana Paula</option>
+            <option>Marcos Silva</option>
+            <option>Fernanda Costa</option>
+          </select>
+        </div>
+      </div>
+      <div class="f-actions">
+        <button class="btn-filter btn-apply" onclick="applyFilters()">
+          <i class="fa fa-search fa-xs"></i> Aplicar Filtros
+        </button>
+        <button class="btn-filter btn-clear" onclick="clearFilters()">
+          <i class="fa fa-xmark fa-xs"></i> Limpar
+        </button>
+        <span id="filterInfo" style="font-size:11.5px;color:#64748b;margin-left:4px;"></span>
+      </div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="table-card">
+      <div class="tc-head">
+        <span class="tc-title">Erros_Consumidor</span>
+        <span class="tc-count" id="rowCount">312 registros</span>
+        <div class="tc-actions">
+          <button class="btn-export excel"><i class="fa fa-file-excel fa-xs"></i> Excel</button>
+          <button class="btn-export"><i class="fa fa-file-csv fa-xs"></i> CSV</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table id="tblErros" class="table table-hover" style="width:100%">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Tipo de Erro</th>
+              <th>Equipamento</th>
+              <th>Alimentador</th>
+              <th>Município</th>
+              <th>Regional</th>
+              <th>Detecção</th>
+              <th>Atualização</th>
+              <th>Status</th>
+              <th>Em Tratativa Por</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<!-- ═══════ MODAL HISTÓRICO ═══════ -->
+<div class="modal fade" id="modalHistorico" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content" style="border-radius:10px;border:none;">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title" id="mTitle">Histórico do Erro</h5>
+          <div style="font-size:11px;opacity:.7;margin-top:2px;" id="mSubtitle"></div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" style="padding:24px;">
+        <div class="erro-meta" id="mMeta"></div>
+        <hr style="margin:0 0 20px;border-color:#f1f5f9;">
+        <div style="font-size:12px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:16px;">
+          <i class="fa fa-clock-rotate-left fa-xs"></i> Linha do Tempo
+        </div>
+        <div class="timeline" id="mTimeline"></div>
+      </div>
+      <div class="modal-footer" style="border-top:1px solid #f1f5f9;">
+        <div style="flex:1;font-size:11.5px;color:#64748b;" id="mFooterInfo"></div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>
+        <button type="button" class="btn btn-sm" style="background:var(--accent);color:#fff;"
+                onclick="atribuirTratativa()">
+          <i class="fa fa-user-plus fa-xs"></i> Assumir Tratativa
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script>
+
+// ═══════════════════════════════════════
+// MOCK DATA
+// ═══════════════════════════════════════
+const TIPOS = [
+  'CONSUMIDOR_SEM_TRAFO','CONSUMIDOR_FORA_REDE','CONSUMIDOR_DUPLICADO',
+  'FASES_INCONSISTENTES','CARGA_NEGATIVA','CONSUMIDOR_SEM_RAMAL',
+  'LIGACAO_INVALIDA','MEDIDOR_SEM_UC'
+];
+const MUNICIPIOS = [
+  'Belo Horizonte','Contagem','Uberlândia','Betim','Juiz de Fora',
+  'Montes Claros','Gov. Valadares','Uberaba','Ipatinga','Divinópolis'
+];
+const REGIONAIS = ['Norte','Sul','Leste','Oeste','Centro-Oeste','Triângulo'];
+const ALIMENTADORES = ['AL-0101','AL-0214','AL-0371','AL-0482','AL-0553','AL-0618','AL-0724','AL-0835'];
+const USUARIOS = ['Carlos Oliveira','Ana Paula','Marcos Silva','Fernanda Costa',null,null,null];
+const STATUS = ['NOVO','ATIVO','ATIVO','ATIVO','ANTIGO','ANTIGO','RECORRENTE','RESOLVIDO'];
+const STATUS_COLORS = {
+  'NOVO':'s-novo','ATIVO':'s-ativo','ANTIGO':'s-antigo','RECORRENTE':'s-recorrente','RESOLVIDO':'s-resolvido'
+};
+const USER_COLORS = {
+  'Carlos Oliveira':'#2563eb','Ana Paula':'#7c3aed',
+  'Marcos Silva':'#0891b2','Fernanda Costa':'#16a34a'
+};
+
+function rnd(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function rndDate(start, end) {
+  const d = new Date(start.getTime() + Math.random() * (end.getTime() - start.getTime()));
+  return d.toISOString().split('T')[0];
+}
+function fmtDate(s) {
+  const [y,m,d] = s.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+// Generate 312 mock rows
+const ROWS = [];
+for (let i = 1; i <= 312; i++) {
+  const det = rndDate(new Date(2025,8,1), new Date(2026,2,1));
+  const upd = rndDate(new Date(det), new Date(2026,2,5));
+  ROWS.push({
+    id: 10000 + i,
+    tipo: rnd(TIPOS),
+    equip: 'UC' + String(Math.floor(Math.random()*900000+100000)),
+    alim: rnd(ALIMENTADORES),
+    mun: rnd(MUNICIPIOS),
+    reg: rnd(REGIONAIS),
+    deteccao: det,
+    atualizacao: upd,
+    status: rnd(STATUS),
+    tratativa: rnd(USUARIOS)
+  });
+}
+
+// ═══════════════════════════════════════
+// STATUS BADGE HTML
+// ═══════════════════════════════════════
+function statusBadge(s) {
+  return `<span class="bs ${STATUS_COLORS[s] || ''}">${s}</span>`;
+}
+
+// ═══════════════════════════════════════
+// USER CHIP HTML
+// ═══════════════════════════════════════
+function userChip(u) {
+  if (!u) return '<span class="sem-usuario"><i class="fa fa-user-slash fa-xs"></i> Sem atribuição</span>';
+  const initials = u.split(' ').map(w => w[0]).slice(0,2).join('');
+  const color = USER_COLORS[u] || '#475569';
+  return `<span class="u-chip">
+    <span class="u-av" style="background:${color};">${initials}</span>
+    <span>${u}</span>
+  </span>`;
+}
+
+// ═══════════════════════════════════════
+// DATATABLE INIT
+// ═══════════════════════════════════════
+let dt;
+
+$(document).ready(function() {
+  const tableData = ROWS.map(r => [
+    `<span style="font-size:11px;color:#94a3b8;font-family:monospace;">#${r.id}</span>`,
+    `<span style="font-size:12px;">${r.tipo}</span>`,
+    `<code style="font-size:11px;background:#f1f5f9;padding:1px 5px;border-radius:4px;">${r.equip}</code>`,
+    r.alim,
+    r.mun,
+    r.reg,
+    fmtDate(r.deteccao),
+    fmtDate(r.atualizacao),
+    statusBadge(r.status),
+    userChip(r.tratativa)
+  ]);
+
+  dt = $('#tblErros').DataTable({
+    data: tableData,
+    language: {
+      lengthMenu: 'Mostrar _MENU_ registros',
+      info: 'Exibindo _START_ a _END_ de _TOTAL_ registros',
+      infoFiltered: '(filtrado de _MAX_ total)',
+      search: 'Buscar:',
+      zeroRecords: 'Nenhum registro encontrado',
+      paginate: { first:'«', last:'»', next:'›', previous:'‹' }
+    },
+    pageLength: 15,
+    order: [[6, 'desc']],
+    columnDefs: [
+      { orderable: false, targets: [9] },
+      { width: '80px', targets: [0] },
+      { width: '70px', targets: [3] },
+    ]
+  });
+
+  // Row click → modal
+  $('#tblErros tbody').on('click', 'tr', function() {
+    const rowIdx = dt.row(this).index();
+    if (rowIdx === undefined || rowIdx === null) return;
+    const r = ROWS[rowIdx];
+    openHistorico(r);
+  });
+
+  // Category tab switch
+  document.querySelectorAll('.cat-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      document.querySelector('.topbar .bc').textContent = '/ ' + this.dataset.cat;
+      document.querySelector('.tc-title').textContent = this.dataset.cat;
+      // In production: reload data for category. Mock: just shuffle.
+      dt.search('').draw();
+    });
+  });
+});
+
+// ═══════════════════════════════════════
+// FILTERS
+// ═══════════════════════════════════════
+function applyFilters() {
+  const status = document.getElementById('fStatus').value;
+  const mun    = document.getElementById('fMunicipio').value;
+  const reg    = document.getElementById('fRegional').value;
+  const alim   = document.getElementById('fAlimentador').value;
+  const trat   = document.getElementById('fTratativa').value;
+  const tipo   = document.getElementById('fTipo').value;
+
+  // Build combined search string for DataTables global filter (simplified mock)
+  let active = [];
+  if (status) active.push(`Status: ${status}`);
+  if (mun)    active.push(`Município: ${mun}`);
+  if (reg)    active.push(`Regional: ${reg}`);
+  if (trat === '__sem__') active.push('Sem atribuição');
+  else if (trat) active.push(`Tratativa: ${trat}`);
+
+  // Filter the underlying data and reload DataTable
+  const filtered = ROWS.filter(r => {
+    if (status && r.status !== status) return false;
+    if (mun    && r.mun !== mun)       return false;
+    if (reg    && r.reg !== reg)       return false;
+    if (alim   && r.alim !== alim)     return false;
+    if (tipo   && r.tipo !== tipo)     return false;
+    if (trat === '__sem__' && r.tratativa !== null) return false;
+    if (trat && trat !== '__sem__' && r.tratativa !== trat) return false;
+    return true;
+  });
+
+  dt.clear();
+  const tableData = filtered.map(r => [
+    `<span style="font-size:11px;color:#94a3b8;font-family:monospace;">#${r.id}</span>`,
+    `<span style="font-size:12px;">${r.tipo}</span>`,
+    `<code style="font-size:11px;background:#f1f5f9;padding:1px 5px;border-radius:4px;">${r.equip}</code>`,
+    r.alim, r.mun, r.reg,
+    fmtDate(r.deteccao), fmtDate(r.atualizacao),
+    statusBadge(r.status), userChip(r.tratativa)
+  ]);
+  dt.rows.add(tableData).draw();
+  document.getElementById('rowCount').textContent = `${filtered.length} registros`;
+  document.getElementById('filterInfo').textContent =
+    active.length ? `Filtros: ${active.join(' · ')}` : '';
+}
+
+function clearFilters() {
+  ['fTipo','fStatus','fRegional','fMunicipio','fAlimentador','fTratativa'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('fDe').value  = '2025-10-01';
+  document.getElementById('fAte').value = '2026-03-05';
+  document.getElementById('filterInfo').textContent = '';
+  dt.clear();
+  const tableData = ROWS.map(r => [
+    `<span style="font-size:11px;color:#94a3b8;font-family:monospace;">#${r.id}</span>`,
+    `<span style="font-size:12px;">${r.tipo}</span>`,
+    `<code style="font-size:11px;background:#f1f5f9;padding:1px 5px;border-radius:4px;">${r.equip}</code>`,
+    r.alim, r.mun, r.reg,
+    fmtDate(r.deteccao), fmtDate(r.atualizacao),
+    statusBadge(r.status), userChip(r.tratativa)
+  ]);
+  dt.rows.add(tableData).draw();
+  document.getElementById('rowCount').textContent = `${ROWS.length} registros`;
+}
+
+// ═══════════════════════════════════════
+// MODAL HISTÓRICO
+// ═══════════════════════════════════════
+let currentRow = null;
+
+function openHistorico(r) {
+  currentRow = r;
+  document.getElementById('mTitle').textContent = `Histórico — Erro #${r.id}`;
+  document.getElementById('mSubtitle').textContent = `${r.tipo} · ${r.equip} · ${r.alim}`;
+
+  // Meta grid
+  document.getElementById('mMeta').innerHTML = `
+    <div class="meta-item"><label>Equipamento</label><div class="val"><code>${r.equip}</code></div></div>
+    <div class="meta-item"><label>Alimentador</label><div class="val">${r.alim}</div></div>
+    <div class="meta-item"><label>Município / Regional</label><div class="val">${r.mun} — ${r.reg}</div></div>
+    <div class="meta-item"><label>Status Atual</label><div class="val">${statusBadge(r.status)}</div></div>
+    <div class="meta-item"><label>Em Tratativa Por</label><div class="val">${userChip(r.tratativa)}</div></div>
+    <div class="meta-item"><label>Última Atualização</label><div class="val">${fmtDate(r.atualizacao)}</div></div>
+  `;
+
+  // Build mock timeline based on status
+  const tl = buildTimeline(r);
+  document.getElementById('mTimeline').innerHTML = tl;
+
+  document.getElementById('mFooterInfo').textContent =
+    r.tratativa ? `Em tratativa por ${r.tratativa}` : 'Sem responsável atribuído';
+
+  new bootstrap.Modal(document.getElementById('modalHistorico')).show();
+}
+
+function buildTimeline(r) {
+  const items = [];
+
+  // Always: detected
+  items.push({ cls: 'novo', date: fmtDate(r.deteccao) + ' 06:32',
+    title: 'Erro Detectado — NOVO',
+    body: `ETL identificou o erro pela primeira vez. Equipamento <code>${r.equip}</code> na extração Oracle.` });
+
+  // After a few days → ATIVO
+  if (['ATIVO','ANTIGO','RECORRENTE','RESOLVIDO'].includes(r.status)) {
+    const d2 = fmtDate(offsetDate(r.deteccao, 3));
+    items.push({ cls: 'ativo', date: d2 + ' 06:32',
+      title: 'Status atualizado — ATIVO',
+      body: 'Erro confirmado por 2ª extração consecutiva. Aguardando tratativa.' });
+  }
+
+  // If has user
+  if (r.tratativa) {
+    const d3 = fmtDate(offsetDate(r.deteccao, 7));
+    items.push({ cls: 'ativo', date: d3 + ' 14:15',
+      title: `Tratativa assumida por ${r.tratativa}`,
+      body: `Usuário <strong>${r.tratativa}</strong> registrou início de tratativa no sistema.` });
+  }
+
+  // If ANTIGO
+  if (r.status === 'ANTIGO') {
+    const d4 = fmtDate(offsetDate(r.deteccao, 31));
+    items.push({ cls: 'antigo', date: d4 + ' 06:32',
+      title: 'Status atualizado — ANTIGO',
+      body: 'Erro sem resolução há mais de 30 dias. Alerta disparado para o responsável regional.' });
+  }
+
+  // If RECORRENTE
+  if (r.status === 'RECORRENTE') {
+    const dp = fmtDate(offsetDate(r.deteccao, -45));
+    const dr = fmtDate(offsetDate(r.deteccao, -15));
+    items.unshift({ cls: 'resolvido', date: fmtDate(offsetDate(r.deteccao, -45)) + ' 06:32',
+      title: 'Marcado como RESOLVIDO (ocorrência anterior)',
+      body: `Equipamento havia sido corrigido em ${dp}. Usuário: ${r.tratativa || 'desconhecido'}.` });
+    items.splice(1, 0, { cls: 'recorrente', date: fmtDate(r.deteccao) + ' 06:32',
+      title: 'Erro Reincidente — RECORRENTE',
+      body: `Erro que havia sido resolvido em ${dr} voltou a aparecer na extração atual.` });
+    items.shift(); // remove first to avoid confusion
+    items[0] = { cls: 'recorrente', date: fmtDate(r.deteccao) + ' 06:32',
+      title: 'Reincidência Detectada — RECORRENTE',
+      body: `Erro havia sido resolvido anteriormente. Nova ocorrência detectada na extração.` };
+  }
+
+  // If RESOLVIDO
+  if (r.status === 'RESOLVIDO') {
+    const dr = fmtDate(r.atualizacao);
+    items.push({ cls: 'resolvido', date: dr + ' 06:32',
+      title: 'Erro Resolvido',
+      body: `Equipamento não aparece mais na extração atual. Resolução identificada via auditoria Oracle. Usuário: <strong>${r.tratativa || 'identificando...'}</strong>.` });
+  }
+
+  return items.map(i => `
+    <div class="tl-item">
+      <div class="tl-dot ${i.cls}"></div>
+      <div class="tl-date">${i.date}</div>
+      <div class="tl-title">${i.title}</div>
+      <div class="tl-body">${i.body}</div>
+    </div>
+  `).join('');
+}
+
+function offsetDate(dateStr, days) {
+  const d = new Date(dateStr);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+}
+
+function atribuirTratativa() {
+  if (!currentRow) return;
+  currentRow.tratativa = 'Você';
+  alert(`Tratativa do erro #${currentRow.id} atribuída a Você.\n(Em produção: chamada à API PATCH /erros/${currentRow.id})`);
+  bootstrap.Modal.getInstance(document.getElementById('modalHistorico')).hide();
+  // Refresh table
+  applyFilters();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}Em Desenvolvimento{% endblock %}
+{% block page_title %}Evolução de Erros{% endblock %}
+{% block breadcrumb %}/ Em Desenvolvimento{% endblock %}
+
+{% block extra_css %}
+  .evo-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; margin-bottom: 20px;
+  }
+  .evo-card .evo-title {
+    font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 4px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .evo-card .evo-sub {
+    font-size: 11.5px; color: var(--text-muted); margin-bottom: 16px;
+  }
+  .badge-dev {
+    display: inline-block; background: #fef3c7; color: #92400e; font-size: 10px;
+    font-weight: 700; padding: 2px 8px; border-radius: 6px; letter-spacing: .3px;
+  }
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+  <span class="badge-dev"><i class="fa fa-flask" style="margin-right:4px;"></i> EM DESENVOLVIMENTO</span>
+  <span style="font-size:12px;color:#64748b;">Visão geral do acompanhamento do montante de erros por extração</span>
+</div>
+
+<!-- Evolução Total de Erros por Extração -->
+<div class="evo-card">
+  <div class="evo-title"><i class="fa fa-chart-area" style="color:var(--accent);"></i> Quantidade de Erros Novos por Extração</div>
+  <div class="evo-sub">Total de erros identificados em cada data de importação</div>
+  <div style="min-height:350px;">
+    <canvas id="chartEvolucao"></canvas>
+  </div>
+</div>
+
+<!-- Tabela detalhada -->
+<div class="evo-card">
+  <div class="evo-title"><i class="fa fa-table" style="color:var(--accent);"></i> Detalhamento por Extração</div>
+  <div class="evo-sub">Cada linha representa uma data de extração com o total de erros e arquivos processados</div>
+  <div style="max-height:400px;overflow-y:auto;">
+    <table class="mini-table" style="width:100%;">
+      <thead>
+        <tr>
+          <th>Data da Extração</th>
+          <th style="text-align:right;">Total de Erros</th>
+          <th style="text-align:right;">Arquivos Processados</th>
+          <th>Arquivos</th>
+        </tr>
+      </thead>
+      <tbody id="tabelaExtracoes"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Erros por Categoria ao Longo do Tempo -->
+<div class="evo-card">
+  <div class="evo-title"><i class="fa fa-layer-group" style="color:#7c3aed;"></i> Erros por Categoria ao Longo do Tempo</div>
+  <div class="evo-sub">Evolução de cada categoria de erro por data de criação</div>
+  <div style="min-height:400px;">
+    <canvas id="chartCategoriaTempo"></canvas>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+let chartEvo = null;
+let chartCatTempo = null;
+
+const CAT_COLORS = [
+  '#2563eb','#7c3aed','#0891b2','#16a34a','#f59e0b','#dc2626','#ec4899',
+  '#6366f1','#14b8a6','#f97316','#8b5cf6','#06b6d4','#84cc16','#e11d48',
+  '#a855f7','#d946ef','#0ea5e9','#10b981'
+];
+
+async function loadData() {
+  try {
+    const resp = await fetch('/api/evolucao-erros-data');
+    const data = await resp.json();
+    renderChart(data.extracoes);
+    renderTable(data.extracoes);
+    renderCatChart(data.erros_por_categoria);
+  } catch(e) { console.error('Erro ao carregar dados:', e); }
+}
+
+function renderChart(extracoes) {
+  const ctx = document.getElementById('chartEvolucao');
+  if (chartEvo) chartEvo.destroy();
+  const labels = extracoes.map(e => {
+    const d = new Date(e.data_extracao + 'T00:00:00');
+    return d.toLocaleDateString('pt-BR', {day:'2-digit', month:'short', year:'numeric'});
+  });
+  const values = extracoes.map(e => e.total_erros);
+  chartEvo = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Erros por Extração',
+        data: values,
+        borderColor: '#2563eb',
+        backgroundColor: 'rgba(37,99,235,.1)',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 4,
+        pointBackgroundColor: '#2563eb',
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            afterLabel: function(ctx) {
+              const ext = extracoes[ctx.dataIndex];
+              return `Arquivos: ${ext.num_arquivos}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { ticks: { font: { size: 10 }, maxRotation: 45 }, grid: { display: false } },
+        y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+function renderTable(extracoes) {
+  const tbody = document.getElementById('tabelaExtracoes');
+  if (!extracoes || extracoes.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:30px;">Nenhuma extração registrada</td></tr>';
+    return;
+  }
+  tbody.innerHTML = [...extracoes].reverse().map(e => {
+    const d = new Date(e.data_extracao + 'T00:00:00');
+    const dataStr = d.toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit', year:'numeric'});
+    const arquivos = (e.arquivos || '').split(',').map(a => `<span style="display:inline-block;background:#f1f5f9;color:#475569;padding:1px 6px;border-radius:4px;font-size:9.5px;margin:1px;">${a.trim()}</span>`).join(' ');
+    return `<tr>
+      <td><strong>${dataStr}</strong></td>
+      <td style="text-align:right;font-weight:700;color:#2563eb;">${(e.total_erros || 0).toLocaleString('pt-BR')}</td>
+      <td style="text-align:right;">${e.num_arquivos}</td>
+      <td style="max-width:400px;overflow:hidden;">${arquivos}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderCatChart(catData) {
+  if (!catData || catData.length === 0) return;
+  const ctx = document.getElementById('chartCategoriaTempo');
+  if (chartCatTempo) chartCatTempo.destroy();
+
+  // Group by date and category
+  const dates = [...new Set(catData.map(r => r.data_extracao))].sort();
+  const cats = [...new Set(catData.map(r => r.categoria))];
+  const map = {};
+  catData.forEach(r => { map[r.data_extracao + '|' + r.categoria] = r.total; });
+
+  const datasets = cats.map((cat, i) => ({
+    label: cat.replace('Erros_',''),
+    data: dates.map(d => map[d + '|' + cat] || 0),
+    borderColor: CAT_COLORS[i % CAT_COLORS.length],
+    backgroundColor: CAT_COLORS[i % CAT_COLORS.length] + '22',
+    fill: false,
+    tension: 0.3,
+    borderWidth: 2,
+    pointRadius: 2
+  }));
+
+  const labels = dates.map(d => {
+    const dt = new Date(d + 'T00:00:00');
+    return dt.toLocaleDateString('pt-BR', {day:'2-digit', month:'short'});
+  });
+
+  chartCatTempo = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 12, padding: 8 } }
+      },
+      scales: {
+        x: { ticks: { font: { size: 9 }, maxRotation: 45 }, grid: { display: false } },
+        y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+loadData();
+</script>
+{% endblock %}

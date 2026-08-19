@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% block title %}Fontes de Dados{% endblock %}
+{% block page_title %}Fontes de Dados{% endblock %}
+{% block breadcrumb %}/ Origens e Extrações{% endblock %}
+
+{% block extra_css %}
+  .fonte-card {
+    background: var(--card); border-radius: 12px; padding: 24px;
+    border: 1px solid var(--border); margin-bottom: 20px;
+    border-left: 4px solid transparent;
+  }
+  .fonte-header {
+    display: flex; align-items: center; gap: 14px; margin-bottom: 16px;
+  }
+  .fonte-icon {
+    width: 48px; height: 48px; border-radius: 12px; display: flex;
+    align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;
+  }
+  .fonte-title { font-size: 16px; font-weight: 800; }
+  .fonte-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .fonte-tipo-badge {
+    display: inline-block; padding: 3px 10px; border-radius: 6px;
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px;
+  }
+
+  .fonte-section { margin-top: 16px; }
+  .fonte-section-title {
+    font-size: 12px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .5px; color: var(--text-muted); margin-bottom: 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .cat-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 10px;
+  }
+  .cat-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
+    font-size: 12.5px; transition: all .15s;
+  }
+  .cat-row.mapped { border-color: #bbf7d0; background: #f0fdf4; }
+  .cat-row .cat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .cat-row .cat-dot.yes { background: #16a34a; }
+  .cat-row .cat-dot.no { background: #dc2626; }
+  .cat-row .cat-name { flex: 1; font-weight: 600; color: var(--text); }
+  .cat-row .cat-total { font-size: 11px; color: #475569; font-weight: 700; }
+  .cat-row .cat-status-label {
+    font-size: 10px; padding: 2px 8px; border-radius: 6px; font-weight: 600;
+  }
+  .cat-row .cat-status-label.active { background: #dcfce7; color: #166534; }
+  .cat-row .cat-status-label.pending { background: #fef3c7; color: #92400e; }
+
+  .file-row {
+    display: flex; align-items: center; gap: 10px; padding: 8px 0;
+    border-bottom: 1px solid #f1f5f9; font-size: 12px;
+  }
+  .file-row:last-child { border-bottom: none; }
+  .file-status {
+    display: inline-block; padding: 2px 8px; border-radius: 6px;
+    font-size: 10px; font-weight: 600;
+  }
+  .file-status.ok { background: #dcfce7; color: #166534; }
+  .file-status.missing { background: #fee2e2; color: #991b1b; }
+
+  .script-item {
+    display: flex; align-items: center; gap: 8px; padding: 6px 0;
+    font-size: 12px; color: var(--text-muted);
+  }
+
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr));
+    gap: 14px; margin-bottom: 24px;
+  }
+  .summary-card {
+    background: var(--card); border-radius: 10px; padding: 16px;
+    border: 1px solid var(--border); text-align: center;
+  }
+  .summary-card .sv { font-size: 28px; font-weight: 800; line-height: 1; }
+  .summary-card .sl { font-size: 10px; color: var(--text-muted); text-transform: uppercase;
+                       letter-spacing: .4px; font-weight: 600; margin-top: 6px; }
+
+  .hist-file-row {
+    display: flex; align-items: center; gap: 10px; padding: 8px 0;
+    border-bottom: 1px solid #f1f5f9; font-size: 12px;
+  }
+  .hist-file-row:last-child { border-bottom: none; }
+  .hist-dl-btn {
+    padding: 4px 10px; border-radius: 6px; border: 1px solid var(--accent);
+    background: #eff6ff; color: var(--accent); font-size: 10px; font-weight: 600;
+    cursor: pointer; transition: all .15s; text-decoration: none;
+  }
+  .hist-dl-btn:hover { background: var(--accent); color: #fff; }
+{% endblock %}
+
+{% block content %}
+<!-- Summary Cards -->
+<div class="summary-grid" id="summaryGrid">
+  <div class="summary-card">
+    <div class="sv" id="sumFontes" style="color:#2563eb;">—</div>
+    <div class="sl">Fontes de Dados</div>
+  </div>
+  <div class="summary-card">
+    <div class="sv" id="sumCategorias" style="color:#7c3aed;">—</div>
+    <div class="sl">Categorias Totais</div>
+  </div>
+  <div class="summary-card">
+    <div class="sv" id="sumMapeadas" style="color:#16a34a;">—</div>
+    <div class="sl">Categorias Mapeadas</div>
+  </div>
+  <div class="summary-card">
+    <div class="sv" id="sumArquivos" style="color:#f59e0b;">—</div>
+    <div class="sl">Arquivos Monitorados</div>
+  </div>
+</div>
+
+<!-- Fontes Container -->
+<div id="fontesContainer"></div>
+
+<!-- Histórico GSA -->
+<div class="card-panel">
+  <div class="cp-title"><i class="fa fa-clock-rotate-left" style="color:#7c3aed;"></i> Histórico de Correção — Busca GSA</div>
+  <div class="cp-sub">Geração diária automática (06:00) de arquivo XLSX com todos os IDs para busca no GeoSpatial Analysis</div>
+  <div style="display:flex;align-items:center;gap:12px;margin:14px 0 10px;">
+    <button class="btn-primary-custom" onclick="gerarHistorico()" id="btnGerarHist">
+      <i class="fa fa-file-excel"></i> Gerar Arquivo Agora
+    </button>
+    <span id="histStatus" style="font-size:12px;color:#64748b;"></span>
+  </div>
+  <div id="histContainer" style="max-height:250px;overflow-y:auto;"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function loadFontesData() {
+  try {
+    const resp = await fetch('/api/fontes-dados-data');
+    const data = await resp.json();
+    renderSummary(data);
+    renderFontes(data);
+  } catch(e) { console.error('Fontes data error:', e); }
+}
+
+function renderSummary(data) {
+  const fontes = Object.keys(data);
+  let totalCats = 0, totalMapeadas = 0, totalArqs = 0;
+  fontes.forEach(f => {
+    const cats = data[f].categorias_data || [];
+    totalCats += cats.length;
+    totalMapeadas += cats.filter(c => c.mapeada).length;
+    totalArqs += (data[f].arquivos_status || []).length;
+  });
+  document.getElementById('sumFontes').textContent = fontes.length;
+  document.getElementById('sumCategorias').textContent = totalCats;
+  document.getElementById('sumMapeadas').textContent = totalMapeadas;
+  document.getElementById('sumArquivos').textContent = totalArqs;
+}
+
+function renderFontes(data) {
+  const container = document.getElementById('fontesContainer');
+  container.innerHTML = Object.entries(data).map(([nome, info]) => {
+    const borderColor = info.cor || '#2563eb';
+    const bgLight = info.tipo === 'oracle' ? '#fff7ed' : '#eff6ff';
+
+    const catsHtml = (info.categorias_data || []).map(c => {
+      const cls = c.mapeada ? 'mapped' : '';
+      const dotCls = c.mapeada ? 'yes' : 'no';
+      const statusLabel = c.mapeada
+        ? `<span class="cat-status-label active">Mapeada</span>`
+        : `<span class="cat-status-label pending">Pendente</span>`;
+      const totalStr = c.mapeada
+        ? `<span class="cat-total">${c.total.toLocaleString('pt-BR')} erros</span>`
+        : '';
+      return `<div class="cat-row ${cls}">
+        <span class="cat-dot ${dotCls}"></span>
+        <span class="cat-name">${c.categoria.replace('Erros_','').replaceAll('_',' ')}</span>
+        ${totalStr}
+        ${statusLabel}
+      </div>`;
+    }).join('');
+
+    const filesHtml = (info.arquivos_status || []).map(f => {
+      const statusCls = f.existe ? 'ok' : 'missing';
+      const statusText = f.existe ? 'Disponível' : 'Não encontrado';
+      const mod = f.modificado ? new Date(f.modificado).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : 'N/A';
+      const lastImp = f.ultima_importacao ? new Date(f.ultima_importacao).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : 'Nunca';
+      return `<div class="file-row">
+        <i class="fa fa-file-excel" style="color:#16a34a;"></i>
+        <span style="flex:1;font-weight:500;">${f.arquivo}</span>
+        <span class="file-status ${statusCls}">${statusText}</span>
+        <span style="color:#94a3b8;font-size:11px;min-width:130px;">Mod: ${mod}</span>
+        <span style="color:#94a3b8;font-size:11px;min-width:120px;">Import: ${lastImp}</span>
+      </div>`;
+    }).join('');
+
+    const scriptsHtml = (info.scripts_extracao || []).length > 0
+      ? info.scripts_extracao.map(s => `<div class="script-item"><i class="fa fa-code" style="color:var(--accent);"></i> <span style="font-family:monospace;">${s}</span></div>`).join('')
+      : `<div style="color:#94a3b8;font-size:12px;padding:8px 0;">Extração realizada manualmente via plataforma</div>`;
+
+    return `
+    <div class="fonte-card" style="border-left-color:${borderColor};">
+      <div class="fonte-header">
+        <div class="fonte-icon" style="background:${bgLight};color:${borderColor};">
+          <i class="fa ${info.icone || 'fa-database'}"></i>
+        </div>
+        <div style="flex:1;">
+          <div class="fonte-title">${nome}</div>
+          <div class="fonte-desc">${info.descricao}</div>
+        </div>
+        <span class="fonte-tipo-badge" style="background:${bgLight};color:${borderColor};">
+          ${info.tipo === 'oracle' ? 'Banco de Dados' : 'Plataforma GSA'}
+        </span>
+      </div>
+
+      <div class="fonte-section">
+        <div class="fonte-section-title"><i class="fa fa-tags"></i> Categorias (${(info.categorias_data||[]).filter(c=>c.mapeada).length} mapeadas de ${(info.categorias_data||[]).length})</div>
+        <div class="cat-grid">${catsHtml}</div>
+      </div>
+
+      <div class="fonte-section">
+        <div class="fonte-section-title"><i class="fa fa-file-lines"></i> Arquivos (${(info.arquivos_status||[]).length})</div>
+        ${filesHtml}
+      </div>
+
+      <div class="fonte-section">
+        <div class="fonte-section-title"><i class="fa fa-terminal"></i> Scripts de Extração</div>
+        ${scriptsHtml}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function loadHistorico() {
+  try {
+    const resp = await fetch('/api/historico-gsa-arquivos');
+    const files = await resp.json();
+    const container = document.getElementById('histContainer');
+    if (files.length === 0) {
+      container.innerHTML = '<div style="color:#94a3b8;font-size:12px;padding:12px 0;">Nenhum arquivo gerado ainda</div>';
+      return;
+    }
+    container.innerHTML = files.map(f => {
+      const dt = f.data_criacao ? new Date(f.data_criacao).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : 'N/A';
+      const sizeKB = (f.tamanho / 1024).toFixed(1);
+      return `<div class="hist-file-row">
+        <i class="fa fa-file-excel" style="color:#16a34a;"></i>
+        <span style="flex:1;font-weight:500;">${f.arquivo}</span>
+        <span style="color:#94a3b8;font-size:11px;">${dt}</span>
+        <span style="color:#94a3b8;font-size:11px;min-width:60px;text-align:right;">${sizeKB} KB</span>
+        <a class="hist-dl-btn" href="/api/download-historico/${f.arquivo}"><i class="fa fa-download"></i> Baixar</a>
+      </div>`;
+    }).join('');
+  } catch(e) { console.error('Historico error:', e); }
+}
+
+async function gerarHistorico() {
+  const btn = document.getElementById('btnGerarHist');
+  const status = document.getElementById('histStatus');
+  btn.disabled = true; btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Gerando...';
+  status.textContent = '';
+  try {
+    const resp = await fetch('/api/gerar-historico-gsa', {method:'POST'});
+    const data = await resp.json();
+    if (data.ok) {
+      status.innerHTML = `<i class="fa fa-check" style="color:#16a34a;"></i> <strong>${data.arquivo}</strong> gerado com sucesso`;
+      loadHistorico();
+    } else {
+      status.innerHTML = `<i class="fa fa-exclamation-triangle" style="color:#dc2626;"></i> ${data.error || 'Erro ao gerar'}`;
+    }
+  } catch(e) { status.innerHTML = '<i class="fa fa-exclamation-triangle" style="color:#dc2626;"></i> Erro de conexão'; }
+  btn.disabled = false; btn.innerHTML = '<i class="fa fa-file-excel"></i> Gerar Arquivo Agora';
+}
+
+loadFontesData();
+loadHistorico();
+</script>
+{% endblock %}

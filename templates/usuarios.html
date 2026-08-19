@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Controle de Usuários{% endblock %}
+{% block page_title %}Controle de Usuários{% endblock %}
+{% block breadcrumb %}/ Administração{% endblock %}
+
+{% block extra_css %}
+  .user-card {
+    background: var(--card); border-radius: 12px; padding: 16px 20px;
+    border: 1px solid var(--border); margin-bottom: 10px;
+    display: flex; align-items: center; gap: 14px; transition: all .15s;
+  }
+  .user-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+  .user-av-lg {
+    width: 44px; height: 44px; border-radius: 10px; display: flex;
+    align-items: center; justify-content: center; font-size: 14px;
+    font-weight: 700; color: #fff; flex-shrink: 0;
+  }
+  .user-info { flex: 1; }
+  .user-info .un { font-size: 14px; font-weight: 700; }
+  .user-info .um { font-size: 12px; color: var(--text-muted); }
+  .user-perfil {
+    font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 99px;
+    text-transform: uppercase; letter-spacing: .3px;
+  }
+  .pf-admin { background: #fef3c7; color: #92400e; }
+  .pf-operacional { background: #f1f5f9; color: #475569; }
+  .user-status { font-size: 11px; font-weight: 600; }
+  .user-status.ativo { color: #16a34a; }
+  .user-status.inativo { color: #dc2626; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .4px; color: var(--text-muted); margin-bottom: 4px; }
+  .form-group input, .form-group select {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 13px; background: #f8fafc; outline: none;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); background: #fff; }
+  .form-full { grid-column: 1 / -1; }
+{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="card-panel" style="display:flex;align-items:center;gap:14px;">
+  <div style="flex:1;">
+    <div class="cp-title"><i class="fa fa-users-gear" style="color:var(--accent);"></i> Gerenciamento de Usuários</div>
+    <div class="cp-sub" style="margin-bottom:0;">Crie, edite e gerencie os usuários do sistema</div>
+  </div>
+  <button class="btn-primary-custom" onclick="showCreateForm()">
+    <i class="fa fa-user-plus"></i> Novo Usuário
+  </button>
+</div>
+
+<!-- Create/Edit Form -->
+<div class="card-panel" id="userForm" style="display:none;">
+  <div class="cp-title"><i class="fa fa-user-plus" style="color:var(--accent);"></i> <span id="formTitle">Criar Novo Usuário</span></div>
+  <input type="hidden" id="editUserId" value="">
+  <div class="form-grid">
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="fUsername" placeholder="Ex: operador2">
+    </div>
+    <div class="form-group">
+      <label>Nome Completo</label>
+      <input type="text" id="fNome" placeholder="Ex: João Silva">
+    </div>
+    <div class="form-group">
+      <label>Perfil</label>
+      <select id="fPerfil">
+        <option value="OPERACIONAL">Operacional</option>
+        <option value="ADMINISTRADOR">Administrador</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Senha <span id="senhaHint" style="font-weight:400;text-transform:none;letter-spacing:0;">(obrigatória)</span></label>
+      <input type="password" id="fSenha" placeholder="Senha do usuário">
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;justify-content:flex-end;">
+    <button class="btn-secondary-custom" onclick="hideForm()"><i class="fa fa-xmark"></i> Cancelar</button>
+    <button class="btn-primary-custom" onclick="salvarUsuario()"><i class="fa fa-save"></i> Salvar</button>
+  </div>
+</div>
+
+<!-- Users List -->
+<div id="usersList"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const AV_COLORS = ['#2563eb','#7c3aed','#0891b2','#16a34a','#f59e0b','#dc2626','#ec4899','#6366f1'];
+
+async function loadUsers() {
+  const resp = await fetch('/api/users');
+  const users = await resp.json();
+  const container = document.getElementById('usersList');
+
+  container.innerHTML = users.map((u, i) => {
+    const initials = u.nome.split(' ').map(w=>w[0]).slice(0,2).join('');
+    const pfCls = u.perfil === 'ADMINISTRADOR' ? 'pf-admin' : 'pf-operacional';
+    const pfLabel = u.perfil === 'ADMINISTRADOR' ? 'Administrador' : 'Operacional';
+    return `
+      <div class="user-card">
+        <div class="user-av-lg" style="background:${AV_COLORS[i % AV_COLORS.length]};">${initials}</div>
+        <div class="user-info">
+          <div class="un">${u.nome}</div>
+          <div class="um">@${u.username} · Criado em ${u.criado_em ? new Date(u.criado_em).toLocaleDateString('pt-BR') : '—'}</div>
+        </div>
+        <span class="user-perfil ${pfCls}">${pfLabel}</span>
+        <span class="user-status ${u.ativo ? 'ativo' : 'inativo'}">${u.ativo ? '● Ativo' : '● Inativo'}</span>
+        <button class="btn-secondary-custom" onclick="editUser(${u.id}, '${encodeURIComponent(JSON.stringify(u))}')">
+          <i class="fa fa-pen"></i> Editar
+        </button>
+        <button class="btn-secondary-custom" onclick="toggleUser(${u.id}, ${u.ativo})" style="color:${u.ativo ? '#dc2626' : '#16a34a'};">
+          <i class="fa fa-${u.ativo ? 'ban' : 'check'}"></i> ${u.ativo ? 'Desativar' : 'Ativar'}
+        </button>
+        <button class="btn-secondary-custom" onclick="deleteUser(${u.id}, '${u.username}')" style="color:#dc2626;border-color:#fecaca;">
+          <i class="fa fa-trash"></i>
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function showCreateForm() {
+  document.getElementById('userForm').style.display = '';
+  document.getElementById('formTitle').textContent = 'Criar Novo Usuário';
+  document.getElementById('editUserId').value = '';
+  document.getElementById('senhaHint').textContent = '(obrigatória)';
+  ['fUsername','fNome','fSenha'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('fPerfil').value = 'OPERACIONAL';
+  document.getElementById('fUsername').removeAttribute('disabled');
+}
+
+function hideForm() { document.getElementById('userForm').style.display = 'none'; }
+
+function editUser(id, encoded) {
+  const u = JSON.parse(decodeURIComponent(encoded));
+  document.getElementById('userForm').style.display = '';
+  document.getElementById('formTitle').textContent = 'Editar Usuário';
+  document.getElementById('editUserId').value = id;
+  document.getElementById('fUsername').value = u.username;
+  document.getElementById('fUsername').setAttribute('disabled','disabled');
+  document.getElementById('fNome').value = u.nome;
+  document.getElementById('fPerfil').value = u.perfil;
+  document.getElementById('fSenha').value = '';
+  document.getElementById('senhaHint').textContent = '(deixe vazio para manter)';
+}
+
+async function salvarUsuario() {
+  const id = document.getElementById('editUserId').value;
+  const data = {
+    username: document.getElementById('fUsername').value,
+    nome: document.getElementById('fNome').value,
+    perfil: document.getElementById('fPerfil').value,
+    senha: document.getElementById('fSenha').value
+  };
+
+  let url, errorMsg;
+  if (id) {
+    url = `/api/users/${id}/update`;
+  } else {
+    url = '/api/users/create';
+    if (!data.username || !data.nome || !data.senha) { alert('Preencha todos os campos obrigatórios.'); return; }
+  }
+
+  const resp = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) });
+  const result = await resp.json();
+  if (result.ok) { hideForm(); loadUsers(); }
+  else { alert(result.error || 'Erro ao salvar'); }
+}
+
+async function toggleUser(id, ativo) {
+  const action = ativo ? 'desativar' : 'ativar';
+  if (!confirm(`Deseja ${action} este usuário?`)) return;
+  await fetch(`/api/users/${id}/update`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ ativo: ativo ? 0 : 1 })
+  });
+  loadUsers();
+}
+
+async function deleteUser(id, username) {
+  if (!confirm(`Tem certeza que deseja EXCLUIR permanentemente o usuário "${username}"? Esta ação não pode ser desfeita.`)) return;
+  const resp = await fetch(`/api/users/${id}/delete`, { method:'POST' });
+  const result = await resp.json();
+  if (result.ok) { loadUsers(); }
+  else { alert(result.error || 'Erro ao excluir usuário'); }
+}
+
+loadUsers();
+</script>
+{% endblock %}

@@ -1,0 +1,368 @@
+{% extends "base.html" %}
+{% block title %}Meus Casos{% endblock %}
+{% block page_title %}Meus Casos{% endblock %}
+{% block breadcrumb %}/ Casos Atribuídos a Mim{% endblock %}
+
+{% block extra_css %}
+  .mc-kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+  .mc-kpi { background: var(--card); border-radius: 12px; padding: 20px; border: 1px solid var(--border); border-left: 4px solid transparent; }
+  .mc-kpi .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+  .mc-kpi .val { font-size: 32px; font-weight: 800; margin: 6px 0 2px; }
+  .mc-kpi .sub { font-size: 11px; color: var(--text-light); }
+  .tab-btns { display: flex; gap: 0; margin-bottom: 20px; }
+  .tab-btn { padding: 10px 20px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: var(--card); color: #475569; transition: all .15s; }
+  .tab-btn:first-child { border-radius: 8px 0 0 8px; }
+  .tab-btn:last-child { border-radius: 0 8px 8px 0; }
+  .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .sit-badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 9.5px; font-weight: 700; letter-spacing: .3px; }
+  .sit-novo { background: #dbeafe; color: #1e40af; }
+  .sit-reincidente { background: #fef3c7; color: #92400e; }
+  .sit-falsa { background: #fee2e2; color: #991b1b; }
+  .sit-justificado { background: #f3e8ff; color: #7c3aed; }
+  .sit-dep { background: #fef3c7; color: #92400e; }
+  .empty-mc { text-align: center; padding: 60px 20px; color: var(--text-light); }
+  .empty-mc i { font-size: 48px; opacity: .2; display: block; margin-bottom: 12px; }
+  .by-cat-chart { max-height: 250px; }
+  .mc-filters { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .mc-filters select, .mc-filters input { padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; background: #fff; color: var(--text); outline: none; }
+  .mc-filters select:focus, .mc-filters input:focus { border-color: var(--accent); }
+  .mc-tw { overflow-x: auto; max-height: 520px; overflow-y: auto; }
+  .mc-t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 11.5px; }
+  .mc-t thead th { background: #f8fafc; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); padding: 8px 10px; border-bottom: 2px solid var(--border); position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+  .mc-t tbody td { padding: 7px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mc-t tbody tr:hover td { background: #f8fafc; }
+  .mc-t tbody tr.row-just td { background: #faf5ff; }
+  .mc-ck { width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent); }
+  .batch-bar { display: none; align-items: center; gap: 12px; padding: 10px 16px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; margin-bottom: 12px; }
+  .batch-bar.visible { display: flex; }
+  .batch-bar .batch-count { font-size: 13px; font-weight: 700; color: #1e40af; }
+  .batch-bar .bb { padding: 7px 16px; border-radius: 8px; border: none; font-size: 12px; font-weight: 600; cursor: pointer; transition: all .15s; }
+  .bb-res { background: #16a34a; color: #fff; } .bb-res:hover { background: #15803d; }
+  .bb-jus { background: #7c3aed; color: #fff; } .bb-jus:hover { background: #6d28d9; }
+  .bb-clr { background: #f1f5f9; color: #475569; } .bb-clr:hover { background: #e2e8f0; }
+  .ab { padding: 4px 10px; border-radius: 6px; border: 1px solid; font-size: 10px; font-weight: 600; cursor: pointer; transition: all .15s; white-space: nowrap; }
+  .ab-res { border-color: #16a34a; background: #f0fdf4; color: #16a34a; } .ab-res:hover { background: #16a34a; color: #fff; }
+  .ab-jus { border-color: #7c3aed; background: #faf5ff; color: #7c3aed; } .ab-jus:hover { background: #7c3aed; color: #fff; }
+  .ab-unj { border-color: #94a3b8; background: #f8fafc; color: #64748b; } .ab-unj:hover { background: #64748b; color: #fff; }
+  .sit-justificado { cursor: pointer; transition: all .15s; }
+  .sit-justificado:hover { background: #e9d5ff; box-shadow: 0 0 0 2px rgba(124,58,237,.2); }
+  .mc-mo { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.5); z-index: 9999; display: flex; align-items: center; justify-content: center; }
+  .mc-md { background: #fff; border-radius: 14px; padding: 28px; width: 460px; max-width: 95vw; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+  .mc-md h3 { margin: 0 0 16px; font-size: 16px; font-weight: 700; color: #1e293b; }
+  .mc-md label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 4px; }
+  .mc-md textarea, .mc-md input[type="text"] { width: 100%; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 13px; resize: vertical; font-family: inherit; outline: none; box-sizing: border-box; }
+  .mc-md textarea:focus, .mc-md input[type="text"]:focus { border-color: var(--accent); }
+  .mc-md textarea { min-height: 80px; }
+  .mc-md .mf { margin-bottom: 14px; }
+  .mc-md .dl { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #475569; cursor: pointer; padding: 8px 12px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 14px; }
+  .mc-md .dl input { width: 16px; height: 16px; accent-color: #7c3aed; cursor: pointer; }
+  .mc-md .ma { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+  .mc-md .ma button { padding: 9px 20px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }
+  .mc-md .bc { background: #7c3aed; color: #fff; } .mc-md .bc:hover { background: #6d28d9; }
+  .mc-md .bx { background: #f1f5f9; color: #475569; } .mc-md .bx:hover { background: #e2e8f0; }
+{% endblock %}
+
+{% block content %}
+<!-- KPIs -->
+<div class="mc-kpi-grid">
+  <div class="mc-kpi" style="border-left-color:#475569;">
+    <div class="lbl">Total Atribuído</div>
+    <div class="val" id="mcTotal" style="color:#1e293b;">—</div>
+    <div class="sub">Todos os casos atribuídos a você</div>
+  </div>
+  <div class="mc-kpi" style="border-left-color:#64748b;">
+    <div class="lbl">Em Tratamento</div>
+    <div class="val" id="mcEmTratamento" style="color:#1e293b;">—</div>
+    <div class="sub">Casos que você está tratando</div>
+  </div>
+  <div class="mc-kpi" style="border-left-color:#94a3b8;">
+    <div class="lbl">Resolvidos</div>
+    <div class="val" id="mcResolvidos" style="color:#1e293b;">—</div>
+    <div class="sub">Casos já finalizados</div>
+  </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:20px;">
+  <!-- Left: Table -->
+  <div>
+    <div class="tab-btns">
+      <div class="tab-btn active" onclick="switchTab('tratamento', this)">
+        <i class="fa fa-clock fa-sm"></i> Em Tratamento <span id="tabCountTrat"></span>
+      </div>
+      <div class="tab-btn" onclick="switchTab('resolvidos', this)">
+        <i class="fa fa-check fa-sm"></i> Resolvidos <span id="tabCountRes"></span>
+      </div>
+    </div>
+
+    <div class="mc-filters">
+      <select id="mcFilterCat" onchange="renderCasos()">
+        <option value="">Todas categorias</option>
+      </select>
+      <select id="mcFilterSit" onchange="renderCasos()">
+        <option value="">Todas situações</option>
+        <option value="NOVO">Novo</option>
+        <option value="REINCIDENTE">Reincidente</option>
+        <option value="FALSA_CORRECAO">Falsa Correção</option>
+      </select>
+      <select id="mcFilterJust" onchange="renderCasos()">
+        <option value="">Justificativa: Todos</option>
+        <option value="1">Justificados</option>
+        <option value="0">Não justificados</option>
+      </select>
+      <input type="text" id="mcSearch" placeholder="Buscar ID, subcategoria, município..." oninput="renderCasos()" style="min-width:180px;">
+    </div>
+
+    <div class="batch-bar" id="batchBar">
+      <input type="checkbox" class="mc-ck" id="selectAll" onchange="toggleSelectAll(this.checked)">
+      <span class="batch-count" id="batchCount">0 selecionados</span>
+      <div style="margin-left:auto;display:flex;gap:6px;">
+        <button class="bb bb-res" onclick="resolverSelecionados()"><i class="fa fa-check"></i> Resolver</button>
+        <button class="bb bb-jus" onclick="abrirModalJustBatch()"><i class="fa fa-file-pen"></i> Justificar</button>
+        <button class="bb bb-clr" onclick="limparSelecao()"><i class="fa fa-xmark"></i> Limpar</button>
+      </div>
+    </div>
+
+    <div class="mc-tw" id="casosContainer">
+      <div class="empty-mc"><i class="fa fa-inbox"></i>Carregando...</div>
+    </div>
+  </div>
+
+  <!-- Right: Chart -->
+  <div class="card-panel">
+    <div class="cp-title"><i class="fa fa-chart-bar" style="color:var(--accent);"></i> Meus Casos por Categoria</div>
+    <div class="cp-sub">Distribuição dos seus casos atribuídos</div>
+    <canvas id="chartMeusCasos" class="by-cat-chart"></canvas>
+  </div>
+</div>
+
+<!-- Justification Modal -->
+<div class="mc-mo" id="justModal" style="display:none;" onclick="if(event.target===this)fecharModal()">
+  <div class="mc-md">
+    <h3><i class="fa fa-file-pen" style="color:#7c3aed;"></i> Justificar Caso(s)</h3>
+    <div class="mf">
+      <label>Justificativa / Comentário *</label>
+      <textarea id="justComentario" placeholder="Descreva a justificativa para este(s) caso(s)..."></textarea>
+    </div>
+    <label class="dl">
+      <input type="checkbox" id="justDep">
+      <i class="fa fa-link"></i> Possui dependência externa
+    </label>
+    <div class="mf">
+      <label>Nota (opcional)</label>
+      <input type="text" id="justNota" placeholder="Observação adicional...">
+    </div>
+    <div class="ma">
+      <button class="bx" onclick="fecharModal()">Cancelar</button>
+      <button class="bc" onclick="enviarJustificativa()"><i class="fa fa-check"></i> Confirmar</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let mcData = null, currentTab = 'tratamento', chartMC = null, selectedIds = new Set(), justTargetIds = [];
+
+async function loadMeusCasos() {
+  const resp = await fetch('/api/meus-casos-data');
+  mcData = await resp.json();
+  const s = mcData.summary;
+  document.getElementById('mcTotal').textContent = (s.total || 0).toLocaleString('pt-BR');
+  document.getElementById('mcEmTratamento').textContent = (s.em_tratamento || 0).toLocaleString('pt-BR');
+  document.getElementById('mcResolvidos').textContent = (s.resolvidos || 0).toLocaleString('pt-BR');
+  document.getElementById('tabCountTrat').textContent = `(${s.em_tratamento || 0})`;
+  document.getElementById('tabCountRes').textContent = `(${s.resolvidos || 0})`;
+  selectedIds.clear(); updateBatchBar();
+  renderCasos(); renderChart(); populateCatFilter();
+}
+
+function populateCatFilter() {
+  const sel = document.getElementById('mcFilterCat');
+  const all = [...(mcData.em_tratamento||[]), ...(mcData.resolvidos||[])];
+  const cats = [...new Set(all.map(i => i.categoria))].sort();
+  sel.innerHTML = '<option value="">Todas categorias</option>' + cats.map(c => `<option value="${c}">${c.replace('Erros_','')}</option>`).join('');
+}
+
+function switchTab(tab, el) {
+  currentTab = tab; selectedIds.clear(); updateBatchBar();
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active'); renderCasos();
+}
+
+function verJustById(id) {
+  const all = [...(mcData.em_tratamento||[]), ...(mcData.resolvidos||[])];
+  const c = all.find(x => x.id === id);
+  if (!c) return;
+  verJustificativa(c.id, c.justificativa, c.dependencia, c.nota);
+}
+
+function sitBadge(c) {
+  const sit = c.situacao || 'NOVO';
+  if (c.justificado) {
+    return `<span class="sit-badge sit-justificado" title="Clique para ver a justificativa" onclick="verJustById(${c.id})"><i class="fa fa-file-pen" style="font-size:9px;"></i> JUSTIFICADO</span>${c.dependencia ? ' <span class="sit-badge sit-dep">DEP</span>' : ''}`;
+  }
+  if (sit === 'REINCIDENTE') return '<span class="sit-badge sit-reincidente">REINCIDENTE</span>';
+  if (sit === 'FALSA_CORRECAO') return '<span class="sit-badge sit-falsa">FALSA CORREÇÃO</span>';
+  return '<span class="sit-badge sit-novo">NOVO</span>';
+}
+
+function getFilteredItems() {
+  const catF = document.getElementById('mcFilterCat').value;
+  const sitF = document.getElementById('mcFilterSit').value;
+  const justF = document.getElementById('mcFilterJust').value;
+  const search = (document.getElementById('mcSearch').value || '').toLowerCase().trim();
+  let items = currentTab === 'tratamento' ? (mcData.em_tratamento||[]) : (mcData.resolvidos||[]);
+  if (catF) items = items.filter(i => i.categoria === catF);
+  if (sitF) items = items.filter(i => (i.situacao || 'NOVO') === sitF);
+  if (justF === '1') items = items.filter(i => i.justificado);
+  else if (justF === '0') items = items.filter(i => !i.justificado);
+  if (search) items = items.filter(i => {
+    const hay = `${i.id} ${i.subcategoria} ${i.municipio||''} ${i.identificador||''} ${i.empresa} ${i.categoria}`.toLowerCase();
+    return hay.includes(search);
+  });
+  return items;
+}
+
+function renderCasos() {
+  const container = document.getElementById('casosContainer');
+  const items = getFilteredItems();
+  const isTrat = currentTab === 'tratamento';
+  document.getElementById('batchBar').classList.toggle('visible', isTrat && items.length > 0);
+
+  if (!items.length) {
+    container.innerHTML = `<div class="empty-mc"><i class="fa fa-${isTrat ? 'clipboard-list' : 'circle-check'}"></i>Nenhum caso ${isTrat ? 'em tratamento' : 'resolvido'}</div>`;
+    return;
+  }
+
+  let html = `<table class="mc-t"><thead><tr>`;
+  if (isTrat) html += `<th style="width:30px;"><input type="checkbox" class="mc-ck" id="thSelectAll" onchange="toggleSelectAll(this.checked)"></th>`;
+  html += `<th>ID</th><th>Categoria</th><th>Subcategoria</th><th>Empresa</th><th>Município</th><th>Identificador</th><th>Situação</th><th>Atualização</th><th>Ações</th></tr></thead><tbody>`;
+
+  items.forEach(c => {
+    const dt = c.data_atualizacao ? new Date(c.data_atualizacao).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+    const sit = c.situacao || 'NOVO';
+    const rowCls = c.justificado ? ' class="row-just"' : '';
+    html += `<tr${rowCls}>`;
+    if (isTrat) html += `<td><input type="checkbox" class="mc-ck caso-ck" data-id="${c.id}" ${selectedIds.has(c.id)?'checked':''} onchange="toggleSelect(${c.id},this.checked)"></td>`;
+    html += `<td>#${c.id}</td>`;
+    html += `<td>${c.categoria.replace('Erros_','')}</td>`;
+    html += `<td title="${c.subcategoria}">${c.subcategoria}</td>`;
+    html += `<td style="color:${c.empresa==='PIRATININGA'?'#f97316':'#16a34a'};font-weight:700;">${c.empresa}</td>`;
+    html += `<td>${c.municipio||'—'}</td>`;
+    html += `<td>${c.identificador||'—'}</td>`;
+    html += `<td>${sitBadge(c)}</td>`;
+    html += `<td>${dt}</td>`;
+    html += `<td style="white-space:nowrap;">`;
+    if (isTrat) {
+      html += `<button class="ab ab-res" onclick="resolverCaso(${c.id})" title="Resolver"><i class="fa fa-check"></i></button> `;
+      if (c.justificado) {
+        html += `<button class="ab ab-unj" onclick="removerJustificativa(${c.id})" title="Remover justificativa"><i class="fa fa-eraser"></i></button>`;
+      } else {
+        html += `<button class="ab ab-jus" onclick="abrirModalJust([${c.id}])" title="Justificar"><i class="fa fa-file-pen"></i></button>`;
+      }
+    } else {
+      html += `<span class="sit-badge" style="background:#dcfce7;color:#16a34a;">RESOLVIDO</span>`;
+    }
+    html += `</td></tr>`;
+  });
+  html += `</tbody></table>`;
+  container.innerHTML = html;
+}
+
+/* Selection */
+function toggleSelect(id, checked) {
+  if (checked) selectedIds.add(id); else selectedIds.delete(id);
+  updateBatchBar(); syncAllCk();
+}
+function toggleSelectAll(checked) {
+  const items = getFilteredItems();
+  items.forEach(i => { if (checked) selectedIds.add(i.id); else selectedIds.delete(i.id); });
+  updateBatchBar();
+  document.querySelectorAll('.caso-ck').forEach(cb => cb.checked = checked);
+}
+function syncAllCk() {
+  const items = getFilteredItems();
+  const allCk = document.getElementById('thSelectAll');
+  if (allCk) allCk.checked = items.length > 0 && items.every(i => selectedIds.has(i.id));
+}
+function updateBatchBar() {
+  const n = selectedIds.size;
+  document.getElementById('batchCount').textContent = `${n} selecionado${n!==1?'s':''}`;
+}
+function limparSelecao() {
+  selectedIds.clear();
+  updateBatchBar(); renderCasos();
+}
+
+/* Actions */
+async function resolverCaso(id) {
+  if (!confirm('Marcar este caso como resolvido?')) return;
+  await fetch('/api/resolver',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({erro_ids:[id]})});
+  loadMeusCasos();
+}
+async function resolverSelecionados() {
+  if (!selectedIds.size) return;
+  if (!confirm(`Resolver ${selectedIds.size} caso(s)?`)) return;
+  await fetch('/api/resolver',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({erro_ids:[...selectedIds]})});
+  loadMeusCasos();
+}
+
+/* Justification modal */
+function abrirModalJust(ids) {
+  justTargetIds = ids;
+  document.getElementById('justComentario').value = '';
+  document.getElementById('justDep').checked = false;
+  document.getElementById('justNota').value = '';
+  document.getElementById('justModal').style.display = 'flex';
+}
+function abrirModalJustBatch() {
+  if (!selectedIds.size) return;
+  abrirModalJust([...selectedIds]);
+}
+function fecharModal() { document.getElementById('justModal').style.display = 'none'; }
+async function enviarJustificativa() {
+  const comentario = document.getElementById('justComentario').value.trim();
+  if (!comentario) { alert('Preencha a justificativa.'); return; }
+  const dependencia = document.getElementById('justDep').checked ? 1 : 0;
+  const nota = document.getElementById('justNota').value.trim();
+  await fetch('/api/justificar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({erro_ids:justTargetIds,comentario,dependencia,nota})});
+  fecharModal(); loadMeusCasos();
+}
+async function removerJustificativa(id) {
+  if (!confirm('Remover justificativa deste caso?')) return;
+  await fetch('/api/remover-justificativa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({erro_ids:[id]})});
+  loadMeusCasos();
+}
+
+/* Chart */
+function renderChart() {
+  const byCat = mcData.by_category || [];
+  const cats = [...new Set(byCat.map(x => x.categoria))];
+  if (!cats.length) { document.getElementById('chartMeusCasos').parentElement.querySelector('.cp-sub').textContent = 'Sem dados'; return; }
+  const tratData = cats.map(c => (byCat.find(x => x.categoria===c && x.status==='EM_TRATAMENTO')||{}).total||0);
+  const resData = cats.map(c => (byCat.find(x => x.categoria===c && x.status==='RESOLVIDO')||{}).total||0);
+  if (chartMC) chartMC.destroy();
+  chartMC = new Chart(document.getElementById('chartMeusCasos'), {
+    type:'bar',
+    data:{
+      labels: cats.map(c => c.replace('Erros_','')),
+      datasets:[
+        {label:'Em Tratamento',data:tratData,backgroundColor:'#dbeafe',borderColor:'#2563eb',borderWidth:1,borderRadius:3},
+        {label:'Resolvidos',data:resData,backgroundColor:'#dcfce7',borderColor:'#16a34a',borderWidth:1,borderRadius:3}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{
+        legend:{position:'top',labels:{font:{size:10},boxWidth:10}},
+        datalabels:{display:ctx=>ctx.dataset.data[ctx.dataIndex]>0,color:'#475569',font:{weight:'bold',size:10},anchor:'end',align:'right'}
+      },
+      scales:{x:{stacked:true,grid:{color:'#f1f5f9'}},y:{stacked:true,grid:{display:false}}}
+    },
+    plugins:[ChartDataLabels]
+  });
+}
+
+loadMeusCasos();
+</script>
+{% endblock %}

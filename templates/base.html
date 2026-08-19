@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BDGD Governança – {% block title %}{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <style>
+    :root {
+      --sw: 250px; --primary: #0f1d33; --primary-dark: #0a1424;
+      --accent: #2563eb; --accent-hover: #1d4ed8;
+      --sh: rgba(255,255,255,.08); --sa: rgba(37,99,235,.25);
+      --topbar: 60px;
+      --bg: #f0f4f8; --card: #ffffff; --border: #e2e8f0;
+      --text: #1e293b; --text-muted: #64748b; --text-light: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      position: fixed; top: 0; left: 0; width: var(--sw); height: 100vh;
+      background: linear-gradient(180deg, var(--primary) 0%, var(--primary-dark) 100%);
+      display: flex; flex-direction: column; z-index: 1000; overflow-y: auto;
+      border-right: 1px solid rgba(255,255,255,.05);
+      transition: width .25s ease, transform .25s ease;
+    }
+    body.sb-collapsed .sidebar { width: 60px; overflow-x: hidden; }
+    body.sb-collapsed .main { margin-left: 60px; }
+    body.sb-collapsed .sb-toggle { left: 60px; }
+    body.sb-collapsed .sb-logo .brand-row > div:last-child,
+    body.sb-collapsed .sb-logo .env,
+    body.sb-collapsed .sb-sec,
+    body.sb-collapsed .sb-divider { display: none; }
+    body.sb-collapsed .sb-logo { padding: 16px 9px; text-align: center; }
+    body.sb-collapsed .sb-logo .brand-row { justify-content: center; }
+    body.sb-collapsed .sb-logo .brand-icon { width: 36px; height: 36px; }
+    body.sb-collapsed .sb-item {
+      justify-content: center; padding: 12px 0; gap: 0; border-left-width: 2px;
+      font-size: 0; white-space: nowrap; overflow: hidden;
+    }
+    body.sb-collapsed .sb-item .ic { font-size: 16px; width: auto; }
+    body.sb-collapsed .sb-item .cnt { display: none; }
+    body.sb-collapsed .sb-foot { padding: 12px 0; justify-content: center; }
+    body.sb-collapsed .sb-foot > div:not(.av) { display: none; }
+    body.sb-collapsed .sb-foot .logout-btn { display: none; }
+    body.sb-collapsed .sb-foot .av { width: 32px; height: 32px; font-size: 11px; }
+    .sb-toggle {
+      position: fixed; top: 50%; left: var(--sw); transform: translateY(-50%);
+      width: 24px; height: 48px; background: var(--primary); border: 1px solid rgba(255,255,255,.12);
+      border-left: none; border-radius: 0 8px 8px 0; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: rgba(255,255,255,.6); font-size: 12px; z-index: 1001;
+      transition: left .25s ease, background .15s;
+    }
+    .sb-toggle:hover { background: var(--accent); color: #fff; }
+    .sidebar::-webkit-scrollbar { width: 4px; }
+    .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 2px; }
+
+    .sb-logo { padding: 22px 20px 18px; border-bottom: 1px solid var(--sh); }
+    .sb-logo .brand-row { display: flex; align-items: center; gap: 12px; }
+    .sb-logo .brand-icon {
+      width: 56px; height: 56px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .sb-logo .brand-icon img {
+      width: 100%; height: 100%; object-fit: contain;
+    }
+    .sb-logo .brand { font-size: 12.5px; font-weight: 700; color: #fff; letter-spacing: .3px; }
+    .sb-logo .sub { font-size: 9px; color: rgba(255,255,255,.4); margin-top: 2px; }
+    .sb-logo .env {
+      display: inline-block; background: #16a34a; color: #fff; font-size: 9px;
+      padding: 2px 8px; border-radius: 10px; font-weight: 600; margin-top: 10px;
+    }
+
+    .sb-sec {
+      font-size: 9px; text-transform: uppercase; letter-spacing: 1.2px;
+      color: rgba(255,255,255,.25); padding: 20px 20px 6px; font-weight: 700;
+    }
+    .sb-item {
+      display: flex; align-items: center; gap: 12px; padding: 11px 20px;
+      color: rgba(255,255,255,.55); text-decoration: none; font-size: 13.5px;
+      transition: all .2s; border-left: 3px solid transparent; margin: 1px 0;
+    }
+    .sb-item:hover {
+      background: rgba(255,255,255,.05); color: rgba(255,255,255,.85);
+      border-left-color: rgba(37,99,235,.3);
+    }
+    .sb-item.active {
+      background: var(--sa); color: #fff; font-weight: 600;
+      border-left-color: var(--accent);
+    }
+    .sb-item .ic { width: 20px; text-align: center; font-size: 14px; }
+    .sb-item .cnt {
+      margin-left: auto; background: #dc2626; color: #fff;
+      font-size: 10px; padding: 2px 7px; border-radius: 10px; font-weight: 600;
+    }
+    .sb-item .cnt.green { background: #16a34a; }
+
+    .sb-divider { height: 1px; background: var(--sh); margin: 8px 16px; }
+
+    .sb-foot {
+      margin-top: auto; padding: 14px 20px; border-top: 1px solid var(--sh);
+      display: flex; align-items: center; gap: 12px;
+    }
+    .sb-foot .av {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), #7c3aed);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700;
+    }
+    .sb-foot .nm { font-size: 12.5px; color: #fff; font-weight: 600; }
+    .sb-foot .rl { font-size: 10px; color: rgba(255,255,255,.35); }
+    .sb-foot .logout-btn {
+      margin-left: auto; color: rgba(255,255,255,.3); font-size: 14px;
+      text-decoration: none; transition: color .2s;
+    }
+    .sb-foot .logout-btn:hover { color: #dc2626; }
+
+    /* ── MAIN ── */
+    .main { margin-left: var(--sw); min-height: 100vh; display: flex; flex-direction: column; transition: margin-left .25s ease; }
+
+    /* ── TOPBAR ── */
+    .topbar {
+      height: var(--topbar); background: var(--card); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 0 24px; gap: 14px;
+      position: sticky; top: 0; z-index: 999;
+    }
+    .topbar .title { font-size: 15px; font-weight: 700; }
+    .topbar .bc { font-size: 12px; color: var(--text-light); margin-left: 4px; }
+    .etl-ok {
+      background: #dcfce7; color: #16a34a; border-radius: 8px;
+      padding: 5px 12px; font-size: 11px; font-weight: 600;
+      display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .etl-warn {
+      background: #fef3c7; color: #92400e; border-radius: 8px;
+      padding: 5px 12px; font-size: 11px; font-weight: 600;
+      display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .icon-btn {
+      width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border);
+      background: #f8fafc; display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted); cursor: pointer; transition: all .15s;
+    }
+    .icon-btn:hover { background: #f1f5f9; border-color: var(--accent); color: var(--accent); }
+
+    /* ── CONTENT ── */
+    .content { padding: 24px; flex: 1; }
+
+    /* ── CARDS ── */
+    .card-panel {
+      background: var(--card); border-radius: 12px; padding: 20px;
+      border: 1px solid var(--border); margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+    .card-panel .cp-title {
+      font-size: 14px; font-weight: 700; margin-bottom: 4px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .card-panel .cp-sub { font-size: 11.5px; color: var(--text-light); margin-bottom: 16px; }
+
+    /* ── KPI CARDS ── */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 16px; margin-bottom: 24px; }
+    .kpi-card {
+      background: var(--card); border-radius: 12px; padding: 20px;
+      border: 1px solid var(--border); border-left: 4px solid transparent;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.06); }
+    .kpi-card .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+    .kpi-card .val { font-size: 32px; font-weight: 800; line-height: 1.1; margin: 8px 0 4px; }
+    .kpi-card .dlt { font-size: 11px; display: flex; align-items: center; gap: 4px; }
+
+    /* ── TABLE STYLES ── */
+    .mini-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
+    .mini-table thead th {
+      background: #f8fafc; font-size: 10.5px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted);
+      padding: 10px 12px; border-bottom: 2px solid var(--border);
+      position: sticky; top: 0; z-index: 1;
+    }
+    .mini-table tbody td {
+      padding: 9px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle;
+    }
+    .mini-table tbody tr { transition: background .1s; }
+    .mini-table tbody tr:hover { background: #f8fafc; }
+    .mini-table tbody tr:last-child td { border-bottom: none; }
+
+    /* ── BADGES ── */
+    .badge-mapped { background: #dcfce7; color: #166534; padding: 3px 10px; border-radius: 99px; font-size: 10.5px; font-weight: 600; }
+    .badge-unmapped { background: #f1f5f9; color: #94a3b8; padding: 3px 10px; border-radius: 99px; font-size: 10.5px; font-weight: 600; }
+    .badge-count { background: #eff6ff; color: #2563eb; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+
+    /* ── BUTTONS ── */
+    .btn-primary-custom {
+      background: var(--accent); color: #fff; border: none; border-radius: 8px;
+      padding: 8px 16px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      transition: all .15s; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary-custom:hover { background: var(--accent-hover); box-shadow: 0 4px 12px rgba(37,99,235,.25); }
+    .btn-secondary-custom {
+      background: #f1f5f9; color: var(--text-muted); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 16px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-secondary-custom:hover { background: #e2e8f0; }
+
+    /* ── STATUS BADGES ── */
+    .status-pendente { background: #fef3c7; color: #92400e; }
+    .status-em_tratamento { background: #dbeafe; color: #1e40af; }
+    .status-resolvido { background: #dcfce7; color: #166534; }
+    .status-badge {
+      display: inline-block; padding: 3px 10px; border-radius: 99px;
+      font-size: 10.5px; font-weight: 600; white-space: nowrap;
+    }
+
+    /* ── GRID LAYOUTS ── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3-1 { display: grid; grid-template-columns: 3fr 1fr; gap: 20px; }
+    .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    .grid-1-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+
+    /* ── USER CHIP ── */
+    .user-chip {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
+    }
+    .user-av {
+      width: 24px; height: 24px; border-radius: 8px; display: inline-flex;
+      align-items: center; justify-content: center; font-size: 10px;
+      font-weight: 700; color: #fff; flex-shrink: 0;
+    }
+
+    /* ── SCROLLABLE TABLE ── */
+    .table-scroll { max-height: 400px; overflow-y: auto; border-radius: 8px; }
+    .table-scroll::-webkit-scrollbar { width: 6px; }
+    .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+    /* Responsive */
+    @media (max-width: 1200px) {
+      .grid-2, .grid-3-1, .grid-2-1, .grid-1-2 { grid-template-columns: 1fr; }
+    }
+
+    /* ── LOADING OVERLAY ── */
+    .loading-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.3); z-index: 9999;
+      display: none; align-items: center; justify-content: center;
+    }
+    .loading-overlay.active { display: flex; }
+    .loading-spinner {
+      background: #fff; border-radius: 16px; padding: 30px 40px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      box-shadow: 0 20px 40px rgba(0,0,0,.15);
+    }
+    .loading-spinner i { font-size: 28px; color: var(--accent); animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    {% block extra_css %}{% endblock %}
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<!-- ═══════ LOADING OVERLAY ═══════ -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-spinner">
+    <i class="fa fa-spinner"></i>
+    <span style="font-size:13px;font-weight:600;color:#475569;">Carregando dados...</span>
+  </div>
+</div>
+
+<!-- ═══════ SIDEBAR ═══════ -->
+<div class="sb-toggle" id="sbToggle" onclick="toggleSidebar()" title="Minimizar/Expandir menu">
+  <i class="fa fa-chevron-left" id="sbToggleIcon"></i>
+</div>
+<nav class="sidebar">
+  <div class="sb-logo">
+    <div class="brand-row">
+      <div class="brand-icon"><img src="{{ url_for('static', filename='logo.png') }}" alt="CPFL"></div>
+      <div>
+        <div class="brand">BDGD Governança</div>
+        <div class="sub">Qualidade de Dados</div>
+      </div>
+    </div>
+    <span class="env">● PRODUÇÃO</span>
+  </div>
+
+  <div class="sb-sec">Navegação</div>
+  <a class="sb-item {% if active_tab=='controle' %}active{% endif %}" href="{{ url_for('controle') }}" title="Painel de Controle">
+    <span class="ic"><i class="fa fa-gauge-high"></i></span> Painel de Controle
+  </a>
+  {% if session.get('user_id') %}
+  <a class="sb-item {% if active_tab=='casos' %}active{% endif %}" href="{{ url_for('casos') }}" title="Casos para Tratativa">
+    <span class="ic"><i class="fa fa-clipboard-list"></i></span> Casos para Tratativa
+    <span class="cnt" id="sbCasosCount">—</span>
+  </a>
+  <a class="sb-item {% if active_tab=='meus_casos' %}active{% endif %}" href="{{ url_for('meus_casos') }}" title="Meus Casos">
+    <span class="ic"><i class="fa fa-user-check"></i></span> Meus Casos
+  </a>
+  {% endif %}
+  <a class="sb-item {% if active_tab=='evolucao' %}active{% endif %}" href="{{ url_for('evolucao') }}" title="Evolução Histórica">
+    <span class="ic"><i class="fa fa-chart-line"></i></span> Evolução Histórica
+  </a>
+  <a class="sb-item {% if active_tab=='produtividade' %}active{% endif %}" href="{{ url_for('produtividade') }}" title="Produtividade BDGD">
+    <span class="ic"><i class="fa fa-trophy"></i></span> Produtividade BDGD
+  </a>
+  <a class="sb-item {% if active_tab=='em_desenvolvimento' %}active{% endif %}" href="{{ url_for('em_desenvolvimento') }}" title="Em Desenvolvimento">
+    <span class="ic"><i class="fa fa-flask"></i></span> Em Desenvolvimento
+    <span style="background:#fef3c7;color:#92400e;font-size:8px;font-weight:700;padding:1px 5px;border-radius:4px;margin-left:4px;">DEV</span>
+  </a>
+
+  {% if session.get('user_id') %}
+  <div class="sb-divider"></div>
+
+  <div class="sb-sec">Consumidores</div>
+  <a class="sb-item {% if active_tab=='tratativas_consumidores' %}active{% endif %}" href="{{ url_for('tratativas_consumidores') }}" title="Tratativas Consumidores">
+    <span class="ic"><i class="fa fa-users-rectangle"></i></span> Tratativas Consumidores
+  </a>
+
+  <div class="sb-divider"></div>
+
+  <div class="sb-sec">Ferramentas</div>
+  <a class="sb-item {% if active_tab=='bot' %}active{% endif %}" href="{{ url_for('bot') }}" title="BOT de Correção">
+    <span class="ic"><i class="fa fa-robot"></i></span> BOT de Correção de Erros
+  </a>
+  <a class="sb-item {% if active_tab=='fontes_dados' %}active{% endif %}" href="{{ url_for('fontes_dados') }}" title="Fontes de Dados">
+    <span class="ic"><i class="fa fa-database"></i></span> Fontes de Dados
+  </a>
+  <a class="sb-item {% if active_tab=='historico_validacao' %}active{% endif %}" href="{{ url_for('historico_validacao') }}" title="Histórico e Validação">
+    <span class="ic"><i class="fa fa-clipboard-check"></i></span> Histórico e Validação
+  </a>
+  <a class="sb-item {% if active_tab=='identificacao_erros' %}active{% endif %}" href="{{ url_for('identificacao_erros') }}" title="Identificação de Erros">
+    <span class="ic"><i class="fa fa-magnifying-glass-chart"></i></span> Identificação de Erros
+  </a>
+  {% endif %}
+
+  <div class="sb-divider"></div>
+
+  <div class="sb-sec">Sistema</div>
+  {% if session.get('perfil') == 'ADMINISTRADOR' %}
+  <a class="sb-item {% if active_tab=='usuarios' %}active{% endif %}" href="{{ url_for('usuarios') }}" title="Controle de Usuários">
+    <span class="ic"><i class="fa fa-users-gear"></i></span> Controle de Usuários
+  </a>
+  {% endif %}
+  <a class="sb-item" href="#" onclick="refreshData(); return false;" title="Atualizar Dados">
+    <span class="ic"><i class="fa fa-arrows-rotate"></i></span> Atualizar Dados
+  </a>
+  {% if session.get('user_id') %}
+  <a class="sb-item" href="#" onclick="document.getElementById('modalSenha').style.display='flex'; return false;" title="Alterar Senha">
+    <span class="ic"><i class="fa fa-key"></i></span> Alterar Senha
+  </a>
+  {% endif %}
+
+  {% if session.get('user_id') %}
+  <div class="sb-foot">
+    <div class="av">{{ session.get('nome','?')[0] }}{{ session.get('nome','?').split(' ')[-1][0] if ' ' in session.get('nome','?') else '' }}</div>
+    <div>
+      <div class="nm">{{ session.get('nome', 'Usuário') }}</div>
+      <div class="rl">{{ session.get('perfil', 'OPERACIONAL') }}</div>
+    </div>
+    <a class="logout-btn" href="{{ url_for('logout') }}" title="Sair">
+      <i class="fa fa-right-from-bracket"></i>
+    </a>
+  </div>
+  {% else %}
+  <div class="sb-foot">
+    <a href="{{ url_for('login') }}" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:rgba(255,255,255,.6);font-size:13px;font-weight:600;transition:color .2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255,255,255,.6)'">
+      <div class="av" style="background:linear-gradient(135deg,#475569,#64748b);"><i class="fa fa-right-to-bracket" style="font-size:14px;"></i></div>
+      <div>
+        <div class="nm">Fazer Login</div>
+        <div class="rl">Acesso completo</div>
+      </div>
+    </a>
+  </div>
+  {% endif %}
+</nav>
+
+<!-- ═══════ MAIN ═══════ -->
+<div class="main">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div>
+      <span class="title">{% block page_title %}{% endblock %}</span>
+      <span class="bc">{% block breadcrumb %}{% endblock %}</span>
+    </div>
+    <div class="ms-auto d-flex align-items-center gap-3">
+      {% if not session.get('user_id') %}
+      <a href="{{ url_for('login') }}" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-size:12px;font-weight:600;padding:7px 16px;border-radius:8px;text-decoration:none;transition:opacity .2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
+        <i class="fa fa-right-to-bracket"></i> Login
+      </a>
+      {% else %}
+      <span style="display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);">
+        <span class="av" style="width:28px;height:28px;border-radius:8px;font-size:11px;background:linear-gradient(135deg,#2563eb,#7c3aed);">{{ session.get('nome','?')[0] }}</span>
+        {{ session.get('nome', 'Usuário') }}
+      </span>
+      {% endif %}
+      <span class="etl-ok" id="etlStatus">
+        <i class="fa fa-circle-check"></i>
+        <span id="etlStatusText">Carregando...</span>
+      </span>
+      <div class="icon-btn" title="Atualizar dados" onclick="refreshData()">
+        <i class="fa fa-arrows-rotate fa-sm"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+    {% block content %}{% endblock %}
+  </div>
+
+</div>
+
+<!-- Modal Visualizar Justificativa (global) -->
+<div id="modalVerJust" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);align-items:center;justify-content:center;" onclick="if(event.target===this)document.getElementById('modalVerJust').style.display='none'">
+  <div style="background:#fff;border-radius:14px;padding:26px 30px;width:100%;max-width:480px;box-shadow:0 20px 50px rgba(0,0,0,.2);">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
+      <div style="width:40px;height:40px;border-radius:10px;background:#f3e8ff;display:flex;align-items:center;justify-content:center;color:#7c3aed;font-size:16px;"><i class="fa fa-file-pen"></i></div>
+      <div>
+        <div style="font-size:16px;font-weight:700;color:#1e293b;">Justificativa do Caso</div>
+        <div style="font-size:12px;color:#64748b;" id="vjCaseId">—</div>
+      </div>
+    </div>
+    <div style="margin-bottom:14px;">
+      <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#64748b;margin-bottom:4px;">Justificativa / Comentário</label>
+      <div id="vjComentario" style="padding:10px 12px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;font-size:13px;color:#1e293b;line-height:1.5;white-space:pre-wrap;">—</div>
+    </div>
+    <div id="vjDepWrap" style="margin-bottom:14px;display:none;">
+      <span style="display:inline-block;background:#fef3c7;color:#92400e;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-link"></i> Possui dependência externa</span>
+    </div>
+    <div id="vjNotaWrap" style="margin-bottom:14px;display:none;">
+      <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#64748b;margin-bottom:4px;">Nota</label>
+      <div id="vjNota" style="padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;color:#475569;">—</div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;">
+      <button onclick="document.getElementById('modalVerJust').style.display='none'" style="padding:8px 18px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#475569;font-size:13px;font-weight:600;cursor:pointer;">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Alterar Senha -->
+<div id="modalSenha" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:14px;padding:28px 32px;width:100%;max-width:400px;box-shadow:0 20px 50px rgba(0,0,0,.2);">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
+      <div style="width:40px;height:40px;border-radius:10px;background:#eff6ff;display:flex;align-items:center;justify-content:center;color:#2563eb;font-size:16px;"><i class="fa fa-key"></i></div>
+      <div><div style="font-size:16px;font-weight:700;color:#1e293b;">Alterar Senha</div><div style="font-size:12px;color:#64748b;">Digite a senha atual e a nova senha</div></div>
+    </div>
+    <div style="margin-bottom:14px;">
+      <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#64748b;margin-bottom:4px;">Senha Atual</label>
+      <input type="password" id="senhaAtual" style="width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;" placeholder="Digite a senha atual">
+    </div>
+    <div style="margin-bottom:14px;">
+      <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#64748b;margin-bottom:4px;">Nova Senha</label>
+      <input type="password" id="novaSenha" style="width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;" placeholder="Digite a nova senha">
+    </div>
+    <div style="margin-bottom:14px;">
+      <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#64748b;margin-bottom:4px;">Confirmar Nova Senha</label>
+      <input type="password" id="confirmarSenha" style="width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;" placeholder="Confirme a nova senha">
+    </div>
+    <div id="senhaMsg" style="font-size:12px;margin-bottom:10px;"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button onclick="document.getElementById('modalSenha').style.display='none';" style="padding:8px 18px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#475569;font-size:13px;font-weight:600;cursor:pointer;">Cancelar</button>
+      <button onclick="alterarSenha()" style="padding:8px 18px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  Chart.defaults.font.family = "'Segoe UI', sans-serif";
+  Chart.defaults.font.size = 12;
+
+  function showLoading() { document.getElementById('loadingOverlay').classList.add('active'); }
+  function hideLoading() { document.getElementById('loadingOverlay').classList.remove('active'); }
+
+  async function refreshData() {
+    showLoading();
+    try {
+      const resp = await fetch('/api/refresh-data', { method: 'POST' });
+      const data = await resp.json();
+      if (!data.ok) { showToast('Erro ao iniciar atualização.', 'error'); hideLoading(); return; }
+      if (data.started === false) {
+        showToast('Atualização já em andamento, aguardando...', 'info');
+      } else {
+        showToast('Atualização iniciada em background. Aguarde...', 'info');
+      }
+      // Polling do status até concluir (timeout de 10 min)
+      const tInicio = Date.now();
+      const tMax = 10 * 60 * 1000;
+      const poll = async () => {
+        try {
+          const s = await (await fetch('/api/refresh-status')).json();
+          if (s.running) {
+            if (Date.now() - tInicio > tMax) {
+              showToast('Tempo limite atingido. A atualização ainda pode estar em andamento.', 'error');
+              hideLoading();
+              return;
+            }
+            setTimeout(poll, 2000);
+            return;
+          }
+          // Concluiu
+          if (s.error) {
+            showToast('Erro na atualização: ' + s.error, 'error');
+            hideLoading();
+            return;
+          }
+          const res = s.results || {};
+          const imported = Object.values(res).filter(v => v === 'imported').length;
+          const unchanged = Object.values(res).filter(v => v === 'unchanged').length;
+          const errored = Object.values(res).filter(v => typeof v === 'string' && v.startsWith('error')).length;
+          let msg = `Concluído! ${imported} importado(s), ${unchanged} sem alteração`;
+          if (errored > 0) msg += `, ${errored} com erro`;
+          showToast(msg + '.', errored > 0 ? 'error' : 'success');
+          setTimeout(() => location.reload(), 1500);
+        } catch(e) {
+          console.error(e);
+          showToast('Erro ao consultar status.', 'error');
+          hideLoading();
+        }
+      };
+      poll();
+    } catch(e) { console.error(e); showToast('Erro de conexão ao atualizar.', 'error'); hideLoading(); }
+  }
+
+  // Intercepta 401 globalmente: ações restritas redirecionam para login
+  (function(){
+    const _fetch = window.fetch;
+    window.fetch = function(...args) {
+      return _fetch.apply(this, args).then(resp => {
+        if (resp && resp.status === 401) {
+          let msg = 'Faça login para executar esta ação.';
+          try {
+            resp.clone().json().then(j => {
+              if (j && j.error) msg = j.error;
+              showToast(msg, 'error');
+            }).catch(() => showToast(msg, 'error'));
+          } catch(e) { showToast(msg, 'error'); }
+          setTimeout(() => { window.location.href = '/login'; }, 1500);
+        }
+        return resp;
+      });
+    };
+  })();
+
+  function showToast(message, type) {
+    const colors = { success: '#16a34a', error: '#dc2626', info: '#2563eb' };
+    const icons = { success: 'fa-circle-check', error: 'fa-circle-xmark', info: 'fa-circle-info' };
+    const toast = document.createElement('div');
+    toast.style.cssText = `position:fixed;top:20px;right:20px;z-index:99999;background:#fff;border-radius:12px;padding:14px 20px;box-shadow:0 8px 30px rgba(0,0,0,.15);display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;border-left:4px solid ${colors[type]||colors.info};animation:slideIn .3s ease;max-width:420px;`;
+    toast.innerHTML = `<i class="fa ${icons[type]||icons.info}" style="color:${colors[type]||colors.info};font-size:16px;"></i> ${message}`;
+    document.body.appendChild(toast);
+    setTimeout(() => { toast.style.opacity='0'; toast.style.transition='opacity .3s'; setTimeout(()=>toast.remove(),300); }, 3000);
+  }
+
+  async function alterarSenha() {
+    const atual = document.getElementById('senhaAtual').value;
+    const nova = document.getElementById('novaSenha').value;
+    const confirmar = document.getElementById('confirmarSenha').value;
+    const msg = document.getElementById('senhaMsg');
+    if (!atual || !nova || !confirmar) { msg.innerHTML = '<span style="color:#dc2626;">Preencha todos os campos</span>'; return; }
+    if (nova !== confirmar) { msg.innerHTML = '<span style="color:#dc2626;">As senhas não coincidem</span>'; return; }
+    if (nova.length < 4) { msg.innerHTML = '<span style="color:#dc2626;">Nova senha deve ter pelo menos 4 caracteres</span>'; return; }
+    try {
+      const resp = await fetch('/api/alterar-senha', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({senha_atual:atual, nova_senha:nova}) });
+      const result = await resp.json();
+      if (result.ok) {
+        msg.innerHTML = '<span style="color:#16a34a;"><i class="fa fa-check"></i> Senha alterada com sucesso!</span>';
+        setTimeout(() => { document.getElementById('modalSenha').style.display='none'; msg.innerHTML=''; document.getElementById('senhaAtual').value=''; document.getElementById('novaSenha').value=''; document.getElementById('confirmarSenha').value=''; }, 1500);
+      } else { msg.innerHTML = '<span style="color:#dc2626;">' + (result.error || 'Erro ao alterar senha') + '</span>'; }
+    } catch(e) { msg.innerHTML = '<span style="color:#dc2626;">Erro de conexão</span>'; }
+  }
+
+  // Global: open justification view modal
+  function verJustificativa(caseId, comentario, dependencia, nota) {
+    document.getElementById('vjCaseId').textContent = caseId ? ('Caso #' + caseId) : '—';
+    document.getElementById('vjComentario').textContent = comentario || '—';
+    document.getElementById('vjDepWrap').style.display = dependencia ? 'block' : 'none';
+    const notaWrap = document.getElementById('vjNotaWrap');
+    if (nota && nota.trim()) {
+      notaWrap.style.display = 'block';
+      document.getElementById('vjNota').textContent = nota;
+    } else {
+      notaWrap.style.display = 'none';
+    }
+    document.getElementById('modalVerJust').style.display = 'flex';
+  }
+
+  // Sidebar toggle
+  function toggleSidebar() {
+    document.body.classList.toggle('sb-collapsed');
+    const icon = document.getElementById('sbToggleIcon');
+    icon.classList.toggle('fa-chevron-left');
+    icon.classList.toggle('fa-chevron-right');
+    localStorage.setItem('sb-collapsed', document.body.classList.contains('sb-collapsed') ? '1' : '0');
+  }
+  if (localStorage.getItem('sb-collapsed') === '1') {
+    document.body.classList.add('sb-collapsed');
+    document.getElementById('sbToggleIcon').classList.replace('fa-chevron-left','fa-chevron-right');
+  }
+
+  // Update sidebar case count
+  fetch('/api/dashboard-data').then(r=>r.json()).then(d => {
+    const total = d.kpi.pendentes || 0;
+    const el = document.getElementById('sbCasosCount');
+    if (el) el.textContent = total;
+    const etlText = document.getElementById('etlStatusText');
+    if (etlText) etlText.textContent = 'Atualizado: ' + d.last_update;
+  }).catch(()=>{});
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

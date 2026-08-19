@@ -1,0 +1,495 @@
+{% extends "base.html" %}
+{% block title %}BOT de Correção de Erros{% endblock %}
+{% block page_title %}BOT de Correção de Erros{% endblock %}
+{% block breadcrumb %}/ Automação e Correção{% endblock %}
+
+{% block extra_css %}
+  .bot-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 16px; margin-bottom: 24px; }
+  .bot-kpi {
+    background: var(--card); border-radius: 12px; padding: 20px;
+    border: 1px solid var(--border); text-align: center;
+    transition: transform .15s;
+  }
+  .bot-kpi:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.05); }
+  .bot-kpi .bk-icon { font-size: 22px; margin-bottom: 10px; }
+  .bot-kpi .bk-val { font-size: 30px; font-weight: 800; line-height: 1; }
+  .bot-kpi .bk-lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase;
+                      letter-spacing: .5px; font-weight: 600; margin-top: 6px; }
+
+  .bot-status-banner {
+    background: linear-gradient(135deg, #1a3a5c, #0f2847);
+    border-radius: 12px; padding: 24px; margin-bottom: 24px;
+    display: flex; align-items: center; gap: 16px; color: #fff;
+  }
+  .bot-status-icon {
+    width: 52px; height: 52px; border-radius: 12px;
+    background: rgba(255,255,255,.1); display: flex;
+    align-items: center; justify-content: center; font-size: 22px;
+    flex-shrink: 0;
+  }
+  .bot-status-title { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+  .bot-status-value { font-size: 20px; font-weight: 800; color: #60a5fa; }
+  .bot-status-detail { font-size: 11px; color: rgba(255,255,255,.5); margin-top: 2px; }
+
+  .bot-history-empty { text-align: center; padding: 40px 20px; color: var(--text-light); }
+  .bot-history-empty i { font-size: 36px; opacity: .2; display: block; margin-bottom: 10px; }
+
+  .script-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; display: flex; align-items: center; gap: 14px; transition: all .15s;
+  }
+  .script-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.06); transform: translateY(-1px); }
+  .script-icon {
+    width: 42px; height: 42px; border-radius: 10px; display: flex;
+    align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;
+  }
+  .script-name { font-weight: 700; font-size: 13px; }
+  .script-desc { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+  .script-badge {
+    display: inline-block; padding: 2px 8px; border-radius: 6px;
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px;
+  }
+
+  .schedule-row {
+    display: flex; align-items: center; gap: 12px; padding: 12px 0;
+    border-bottom: 1px solid #f1f5f9; font-size: 12.5px;
+  }
+  .schedule-row:last-child { border-bottom: none; }
+  .schedule-time {
+    background: #eff6ff; color: #2563eb; padding: 6px 12px; border-radius: 8px;
+    font-weight: 800; font-size: 14px; min-width: 60px; text-align: center;
+  }
+  .schedule-condition {
+    display: inline-flex; align-items: center; gap: 4px; background: #fef3c7;
+    color: #92400e; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 600;
+  }
+
+  .exec-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 0;
+    border-bottom: 1px solid #f1f5f9; font-size: 12px;
+  }
+  .exec-row:last-child { border-bottom: none; }
+  .exec-status {
+    display: inline-block; padding: 3px 8px; border-radius: 6px;
+    font-size: 10px; font-weight: 700;
+  }
+  .exec-status.ok { background: #dcfce7; color: #166534; }
+  .exec-status.running { background: #dbeafe; color: #1e40af; }
+  .exec-status.error { background: #fee2e2; color: #991b1b; }
+
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 9999;
+    background: rgba(0,0,0,.5); align-items: center; justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-box {
+    background: #fff; border-radius: 14px; padding: 28px 32px;
+    width: 100%; max-width: 520px; box-shadow: 0 20px 50px rgba(0,0,0,.2);
+  }
+  .form-group { margin-bottom: 14px; }
+  .form-group label {
+    display: block; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .4px; color: #64748b; margin-bottom: 4px;
+  }
+  .form-group input, .form-group select {
+    width: 100%; padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 8px;
+    font-size: 13px; outline: none;
+  }
+{% endblock %}
+
+{% block content %}
+<!-- Status Banner -->
+<div class="bot-status-banner">
+  <div class="bot-status-icon"><i class="fa fa-robot"></i></div>
+  <div>
+    <div class="bot-status-title">Status do BOT de Correção de Erros</div>
+    <div class="bot-status-value" id="botStatusText">Carregando...</div>
+    <div class="bot-status-detail" id="botStatusDetail">Verificando configuração...</div>
+  </div>
+  <div style="margin-left:auto;text-align:right;">
+    <span id="botStatusBadge" style="background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);padding:6px 14px;border-radius:8px;font-size:12px;font-weight:600;color:#94a3b8;">
+      <i class="fa fa-circle" style="font-size:8px;margin-right:4px;"></i> Carregando
+    </span>
+  </div>
+</div>
+
+<!-- KPI Metrics -->
+<div class="bot-kpi-grid">
+  <div class="bot-kpi">
+    <div class="bk-icon" style="color:#2563eb;"><i class="fa fa-gear"></i></div>
+    <div class="bk-val" id="kpiScripts" style="color:#2563eb;">—</div>
+    <div class="bk-lbl">Scripts Configurados</div>
+  </div>
+  <div class="bot-kpi">
+    <div class="bk-icon" style="color:#16a34a;"><i class="fa fa-check-double"></i></div>
+    <div class="bk-val" id="kpiCorrigidos" style="color:#16a34a;">—</div>
+    <div class="bk-lbl">Casos Corrigidos via BOT</div>
+  </div>
+  <div class="bot-kpi">
+    <div class="bk-icon" style="color:#f59e0b;"><i class="fa fa-clock-rotate-left"></i></div>
+    <div class="bk-val" id="kpiExecucoes" style="color:#f59e0b;">—</div>
+    <div class="bk-lbl">Execuções Realizadas</div>
+  </div>
+  <div class="bot-kpi">
+    <div class="bk-icon" style="color:#7c3aed;"><i class="fa fa-calendar-check"></i></div>
+    <div class="bk-val" id="kpiUltima" style="color:#7c3aed;font-size:16px;">—</div>
+    <div class="bk-lbl">Última Execução</div>
+  </div>
+</div>
+
+<!-- ROW: Scripts + Categorias Automatizadas -->
+<div class="grid-2" style="margin-bottom:20px;">
+  <div class="card-panel">
+    <div class="cp-title"><i class="fa fa-code" style="color:var(--accent);"></i> Scripts de Correção</div>
+    <div class="cp-sub">Scripts automatizados para correção de erros no GISD</div>
+    <div id="scriptsContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </div>
+
+  <div class="card-panel">
+    <div class="cp-title"><i class="fa fa-list-check" style="color:var(--accent);"></i> Categorias Automatizadas</div>
+    <div class="cp-sub">Categorias de erros com correção automatizada pelo BOT</div>
+    <div id="categoriasAutoContainer"></div>
+  </div>
+</div>
+
+<!-- ROW: Agendamento + Condição -->
+<div class="grid-2" style="margin-bottom:20px;">
+  <div class="card-panel">
+    <div class="cp-title">
+      <i class="fa fa-clock" style="color:var(--accent);"></i> Agendamento de Execução
+      <button class="btn-primary-custom" style="margin-left:auto;font-size:11px;padding:5px 12px;" onclick="openScheduleModal()">
+        <i class="fa fa-plus"></i> Novo Agendamento
+      </button>
+    </div>
+    <div class="cp-sub">Defina horários e condições para execução automática</div>
+    <div id="schedulesContainer"></div>
+  </div>
+
+  <div class="card-panel">
+    <div class="cp-title"><i class="fa fa-bolt" style="color:#f59e0b;"></i> Condição de Execução</div>
+    <div class="cp-sub">Regra para disparo automático do BOT</div>
+    <div style="padding:16px 0;font-size:13px;color:var(--text-muted);line-height:2;">
+      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:16px;">
+        <div style="font-weight:700;color:#1e40af;font-size:13px;margin-bottom:8px;">
+          <i class="fa fa-info-circle"></i> Regra de Execução
+        </div>
+        <p style="font-size:12.5px;color:#475569;line-height:1.7;">
+          Quando o <strong>arquivo de erros de ramal</strong> for atualizado, o BOT será executado
+          no <strong>horário definido no agendamento</strong> do mesmo dia.
+        </p>
+        <div style="margin-top:10px;font-size:12px;color:#64748b;">
+          <strong>Exemplo:</strong> Dados atualizados dia 24 às 09:00 → BOT executa às 09:30 (mesmo dia)
+        </div>
+      </div>
+      <div style="margin-top:14px;" id="filesStatusContainer"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ROW: Gráficos -->
+<div class="grid-2" style="margin-bottom:20px;">
+  <div class="card-panel">
+    <div class="cp-title"><i class="fa fa-chart-bar" style="color:var(--accent);"></i> Casos Tratados pelo BOT</div>
+    <div class="cp-sub">Casos corrigidos automaticamente por categoria</div>
+    <div id="chartCorrigidosContainer" style="min-height:250px;">
+      <canvas id="chartCorrigidos"></canvas>
+    </div>
+  </div>
+
+  <div class="card-panel">
+    <div class="cp-title"><i class="fa fa-chart-pie" style="color:var(--accent);"></i> Distribuição por Empresa</div>
+    <div class="cp-sub">Correções automáticas por distribuidora</div>
+    <div id="chartEmpresaBotContainer" style="max-width:250px;margin:0 auto;min-height:250px;">
+      <canvas id="chartEmpresaBot" height="250"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Histórico de Execuções -->
+<div class="card-panel">
+  <div class="cp-title"><i class="fa fa-clock-rotate-left" style="color:var(--accent);"></i> Histórico de Execuções</div>
+  <div class="cp-sub">Log das últimas execuções do BOT de correção</div>
+  <div id="execHistoryContainer" style="max-height:350px;overflow-y:auto;"></div>
+</div>
+
+<!-- Modal Novo Agendamento -->
+<div class="modal-overlay" id="modalSchedule">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
+      <div style="width:40px;height:40px;border-radius:10px;background:#eff6ff;display:flex;align-items:center;justify-content:center;color:#2563eb;font-size:16px;">
+        <i class="fa fa-clock"></i>
+      </div>
+      <div>
+        <div style="font-size:16px;font-weight:700;">Novo Agendamento</div>
+        <div style="font-size:12px;color:#64748b;">Configure horário e condição de execução</div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Nome</label>
+      <input type="text" id="schedNome" placeholder="Ex: Correção Ramal Manhã">
+    </div>
+    <div class="form-group">
+      <label>Categoria</label>
+      <select id="schedCategoria">
+        <option value="Erros_Ramal">Erros_Ramal</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Subcategoria</label>
+      <input type="text" id="schedSubcategoria" placeholder="Ex: Erro_Rml_Aéreo_Fases_por_Arranjo">
+    </div>
+    <div class="form-group">
+      <label>Horário de Execução</label>
+      <input type="time" id="schedHorario" value="09:30">
+    </div>
+    <div class="form-group">
+      <label>Condição</label>
+      <select id="schedCondicao">
+        <option value="arquivo_atualizado">Quando arquivo de erros for atualizado</option>
+        <option value="diario">Execução diária no horário definido</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Arquivo Monitorado</label>
+      <select id="schedArquivo">
+        <option value="RAMAL_AEREO_BDGD_PIRA.xlsx">RAMAL_AEREO_BDGD_PIRA.xlsx</option>
+        <option value="RAMAL_AEREO_BDGD_SANTA.xlsx">RAMAL_AEREO_BDGD_SANTA.xlsx</option>
+        <option value="clientes_piratininga.xlsx">clientes_piratininga.xlsx</option>
+        <option value="clientes_santa_cruz.xlsx">clientes_santa_cruz.xlsx</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px;">
+      <button onclick="closeScheduleModal()" style="padding:8px 18px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#475569;font-size:13px;font-weight:600;cursor:pointer;">Cancelar</button>
+      <button onclick="saveSchedule()" class="btn-primary-custom">Salvar</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let chartCorr = null, chartEmpBot = null;
+
+async function loadBotData() {
+  try {
+    const resp = await fetch('/api/bot-data');
+    const data = await resp.json();
+    renderBotKPIs(data);
+    renderScripts(data.scripts);
+    renderCategoriasAuto(data.categorias_automatizadas);
+    renderSchedules(data.schedules);
+    renderFilesStatus(data.files_status);
+    renderChartCorrigidos(data.bot_por_categoria);
+    renderChartEmpresaBot(data.bot_por_empresa, data.empresa_cores);
+    renderExecHistory(data.executions);
+  } catch(e) { console.error('Bot data error:', e); }
+}
+
+function renderBotKPIs(data) {
+  document.getElementById('kpiScripts').textContent = data.scripts.length;
+  document.getElementById('kpiCorrigidos').textContent = (data.bot_resolvidos || 0).toLocaleString('pt-BR');
+  document.getElementById('kpiExecucoes').textContent = (data.total_execucoes || 0).toLocaleString('pt-BR');
+  const ultima = data.ultima_execucao;
+  document.getElementById('kpiUltima').textContent = ultima === 'Nunca' ? 'Nunca' :
+    new Date(ultima).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+
+  const statusEl = document.getElementById('botStatusText');
+  const detailEl = document.getElementById('botStatusDetail');
+  const badgeEl = document.getElementById('botStatusBadge');
+  if (data.scripts.length > 0) {
+    statusEl.textContent = 'Configurado';
+    detailEl.textContent = `${data.scripts.length} scripts · ${data.schedules.length} agendamento(s)`;
+    badgeEl.innerHTML = '<i class="fa fa-circle" style="font-size:8px;color:#16a34a;margin-right:4px;"></i> Ativo';
+    badgeEl.style.color = '#16a34a';
+  } else {
+    statusEl.textContent = 'Aguardando Configuração';
+    detailEl.textContent = 'Nenhum script configurado';
+  }
+}
+
+function renderScripts(scripts) {
+  const c = document.getElementById('scriptsContainer');
+  const typeColors = {acesso:'#2563eb',preparacao:'#f59e0b',correcao:'#16a34a'};
+  const typeLabels = {acesso:'Acesso',preparacao:'Preparação',correcao:'Correção'};
+  const typeIcons = {acesso:'fa-right-to-bracket',preparacao:'fa-map-pin',correcao:'fa-wrench'};
+  c.innerHTML = scripts.map(s => `
+    <div class="script-card">
+      <div class="script-icon" style="background:${typeColors[s.tipo]}15;color:${typeColors[s.tipo]};">
+        <i class="fa ${typeIcons[s.tipo]}"></i>
+      </div>
+      <div style="flex:1;">
+        <div class="script-name">${s.nome}</div>
+        <div class="script-desc">${s.descricao}</div>
+      </div>
+      <span class="script-badge" style="background:${typeColors[s.tipo]}15;color:${typeColors[s.tipo]};">${typeLabels[s.tipo]}</span>
+    </div>
+  `).join('');
+}
+
+function renderCategoriasAuto(cats) {
+  const c = document.getElementById('categoriasAutoContainer');
+  if (!cats || cats.length === 0) {
+    c.innerHTML = '<div class="bot-history-empty"><i class="fa fa-list"></i><p>Nenhuma categoria automatizada</p></div>';
+    return;
+  }
+  c.innerHTML = '<table class="mini-table"><thead><tr><th>Categoria</th><th>Status</th><th>Scripts</th></tr></thead><tbody>' +
+    cats.map(cat => `
+      <tr>
+        <td><strong>${cat}</strong></td>
+        <td><span class="badge-mapped"><i class="fa fa-robot" style="font-size:9px;"></i> Automatizada</span></td>
+        <td><span style="color:#64748b;font-size:11px;">3 scripts ativos</span></td>
+      </tr>
+    `).join('') + '</tbody></table>';
+}
+
+function renderSchedules(schedules) {
+  const c = document.getElementById('schedulesContainer');
+  if (!schedules || schedules.length === 0) {
+    c.innerHTML = '<div class="bot-history-empty" style="padding:30px 20px;"><i class="fa fa-calendar-xmark"></i><p>Nenhum agendamento configurado.<br>Clique em "Novo Agendamento" para definir.</p></div>';
+    return;
+  }
+  c.innerHTML = schedules.map(s => `
+    <div class="schedule-row">
+      <div class="schedule-time">${s.horario_execucao || '--:--'}</div>
+      <div style="flex:1;">
+        <div style="font-weight:600;">${s.nome}</div>
+        <div style="font-size:11px;color:#94a3b8;">${s.categoria || ''} · ${s.arquivo_monitorado || ''}</div>
+      </div>
+      <div class="schedule-condition">
+        <i class="fa fa-bolt"></i>
+        ${s.condicao === 'arquivo_atualizado' ? 'Arquivo atualizado' : 'Diário'}
+      </div>
+      <span style="padding:3px 8px;border-radius:6px;font-size:10px;font-weight:600;background:${s.ativo?'#dcfce7':'#f1f5f9'};color:${s.ativo?'#166534':'#94a3b8'};">
+        ${s.ativo ? 'Ativo' : 'Inativo'}
+      </span>
+      <button onclick="deleteSchedule(${s.id})" style="background:none;border:none;color:#dc2626;cursor:pointer;font-size:12px;" title="Remover">
+        <i class="fa fa-trash"></i>
+      </button>
+    </div>
+  `).join('');
+}
+
+function renderFilesStatus(files) {
+  const c = document.getElementById('filesStatusContainer');
+  if (!files || files.length === 0) return;
+  const autoFiles = files.filter(f => f.categoria === 'Erros_Ramal' || f.categoria === 'Erros_Iluminacao_Publica');
+  c.innerHTML = '<div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:8px;">Status dos Arquivos Automatizados (Ramal & Iluminação)</div>' +
+    autoFiles.map(f => {
+      const mod = f.modificado ? new Date(f.modificado).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : 'N/A';
+      return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px;border-bottom:1px solid #f1f5f9;">
+        <i class="fa fa-file-excel" style="color:#16a34a;"></i>
+        <span style="flex:1;">${f.arquivo}</span>
+        <span style="color:#64748b;">${f.empresa}</span>
+        <span style="color:#94a3b8;font-size:11px;">Mod: ${mod}</span>
+      </div>`;
+    }).join('');
+}
+
+function renderChartCorrigidos(data) {
+  const container = document.getElementById('chartCorrigidosContainer');
+  if (!data || data.length === 0) {
+    container.innerHTML = '<div class="bot-history-empty"><i class="fa fa-chart-bar"></i><p>Nenhum caso corrigido pelo BOT ainda.<br>Os gráficos aparecerão após as primeiras correções.</p></div>';
+    return;
+  }
+  container.innerHTML = '<canvas id="chartCorrigidos"></canvas>';
+  if (chartCorr) chartCorr.destroy();
+  chartCorr = new Chart(document.getElementById('chartCorrigidos'), {
+    type: 'bar',
+    data: {
+      labels: data.map(d => d.categoria.replace('Erros_','')),
+      datasets: [{data: data.map(d => d.total), backgroundColor: '#2563eb', borderRadius: 4}]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {legend:{display:false}, datalabels:{anchor:'end',align:'top',color:'#475569',font:{weight:'bold',size:11}}},
+      scales: {x:{grid:{display:false}}, y:{grid:{color:'#f1f5f9'}}}
+    },
+    plugins: [ChartDataLabels]
+  });
+}
+
+function renderChartEmpresaBot(data, cores) {
+  const container = document.getElementById('chartEmpresaBotContainer');
+  if (!data || data.length === 0) {
+    container.innerHTML = '<div class="bot-history-empty"><i class="fa fa-chart-pie"></i><p>Sem dados de correção por empresa.</p></div>';
+    return;
+  }
+  container.innerHTML = '<canvas id="chartEmpresaBot" height="250"></canvas>';
+  if (chartEmpBot) chartEmpBot.destroy();
+  chartEmpBot = new Chart(document.getElementById('chartEmpresaBot'), {
+    type: 'doughnut',
+    data: {
+      labels: data.map(d => d.empresa),
+      datasets: [{
+        data: data.map(d => d.total),
+        backgroundColor: data.map(d => (cores[d.empresa]||{}).cor || '#94a3b8'),
+        borderWidth: 3, borderColor: '#fff'
+      }]
+    },
+    options: {
+      responsive: true, plugins: {
+        legend:{position:'bottom',labels:{font:{size:11},boxWidth:12}},
+        datalabels:{color:'#fff',font:{weight:'bold',size:13},
+          formatter:(v,ctx)=>{const t=ctx.chart.data.datasets[0].data.reduce((a,b)=>a+b,0);return (v/t*100).toFixed(1)+'%';}}
+      }, cutout: '60%'
+    },
+    plugins: [ChartDataLabels]
+  });
+}
+
+function renderExecHistory(execs) {
+  const c = document.getElementById('execHistoryContainer');
+  if (!execs || execs.length === 0) {
+    c.innerHTML = '<div class="bot-history-empty"><i class="fa fa-clock-rotate-left"></i><p>Nenhuma execução registrada.<br>O histórico será exibido após a primeira execução do BOT.</p></div>';
+    return;
+  }
+  c.innerHTML = execs.map(e => {
+    const statusCls = e.status==='CONCLUIDO'?'ok':e.status==='EXECUTANDO'?'running':'error';
+    const inicio = e.data_inicio ? new Date(e.data_inicio).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+    const origemTag = e.origem === 'BOT_ATL' ? `<span style="font-size:9px;background:#ede9fe;color:#6d28d9;padding:2px 6px;border-radius:4px;margin-left:6px;font-weight:600;">BOT_ATL·${e.empresa||''}·${e.total_corrigidos||0} correções</span>` : '';
+    const casos = (e.casos_tratados != null ? e.casos_tratados : (e.total_corrigidos || 0));
+    const catLabel = e.categoria || (e.origem === 'BOT_ATL' ? 'BOT_ATL · Histórico BDGD' : 'Geral');
+    return `<div class="exec-row">
+      <span class="exec-status ${statusCls}">${e.status}</span>${origemTag}
+      <div style="flex:1;">
+        <span style="font-weight:600;">${catLabel}</span>
+        <span style="color:#94a3b8;"> · ${e.empresa || 'Todas'}</span>
+      </div>
+      <div style="color:#64748b;font-weight:600;">${casos} casos</div>
+      <div style="color:#94a3b8;font-size:11px;">${inicio}</div>
+    </div>`;
+  }).join('');
+}
+
+function openScheduleModal() { document.getElementById('modalSchedule').classList.add('active'); }
+function closeScheduleModal() { document.getElementById('modalSchedule').classList.remove('active'); }
+
+async function saveSchedule() {
+  const body = {
+    nome: document.getElementById('schedNome').value,
+    categoria: document.getElementById('schedCategoria').value,
+    subcategoria: document.getElementById('schedSubcategoria').value,
+    horario_execucao: document.getElementById('schedHorario').value,
+    condicao: document.getElementById('schedCondicao').value,
+    arquivo_monitorado: document.getElementById('schedArquivo').value
+  };
+  if (!body.nome) { alert('Preencha o nome do agendamento'); return; }
+  try {
+    const resp = await fetch('/api/bot/schedule', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const result = await resp.json();
+    if (result.ok) { closeScheduleModal(); loadBotData(); }
+  } catch(e) { console.error(e); }
+}
+
+async function deleteSchedule(id) {
+  if (!confirm('Remover este agendamento?')) return;
+  try {
+    await fetch(`/api/bot/schedule/${id}/delete`, {method:'POST'});
+    loadBotData();
+  } catch(e) { console.error(e); }
+}
+
+loadBotData();
+setInterval(loadBotData, 30000);
+</script>
+{% endblock %}

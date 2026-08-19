@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PERT – Sistema de Governança de Qualidade BDGD</title>
+  <style>
+    :root {
+      --primary:   #1a3a5c;
+      --accent:    #0077b6;
+      --light:     #e8f4fd;
+      --success:   #28a745;
+      --warning:   #ffc107;
+      --danger:    #dc3545;
+      --gray:      #6c757d;
+      --border:    #dee2e6;
+      --white:     #ffffff;
+      --shadow:    0 2px 8px rgba(0,0,0,.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f7fb; color: #212529; font-size: 14px; }
+
+    /* ── HEADER ── */
+    header {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+      color: var(--white); padding: 32px 48px;
+    }
+    header h1 { font-size: 26px; font-weight: 700; letter-spacing: .5px; }
+    header h2 { font-size: 15px; font-weight: 400; margin-top: 6px; opacity: .85; }
+    .header-meta { display: flex; gap: 32px; margin-top: 18px; flex-wrap: wrap; }
+    .header-meta span { font-size: 13px; opacity: .9; }
+    .header-meta strong { opacity: 1; }
+
+    /* ── LAYOUT ── */
+    main { max-width: 1200px; margin: 0 auto; padding: 32px 24px 64px; }
+
+    section { margin-bottom: 40px; }
+    h3 { font-size: 16px; font-weight: 700; color: var(--primary); border-left: 4px solid var(--accent);
+         padding-left: 10px; margin-bottom: 16px; }
+    h4 { font-size: 14px; font-weight: 600; color: var(--accent); margin: 16px 0 8px; }
+
+    .card { background: var(--white); border-radius: 8px; box-shadow: var(--shadow); padding: 24px; }
+
+    /* ── KPI ROW ── */
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; }
+    .kpi { background: var(--white); border-radius: 8px; box-shadow: var(--shadow);
+           padding: 18px 20px; text-align: center; }
+    .kpi .val { font-size: 32px; font-weight: 700; color: var(--accent); }
+    .kpi .lbl { font-size: 12px; color: var(--gray); margin-top: 4px; }
+
+    /* ── TABLES ── */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: var(--primary); color: var(--white); padding: 10px 12px; text-align: left; }
+    td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    tr:nth-child(even) td { background: #f8fafc; }
+    tr:hover td { background: var(--light); }
+    .cp-row { background: #dcfce7; font-weight: 600; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+    .b-cp   { background: #16a34a; color: #ffffff; }
+    .b-ok   { background: #d1e7dd; color: #0a5125; }
+    .b-warn { background: #ffe0b2; color: #7a3e00; }
+
+    /* ── GANTT ── */
+    .gantt-wrap { overflow-x: auto; }
+    .gantt { min-width: 900px; }
+    .gantt table { table-layout: fixed; }
+    .gantt th.act { width: 220px; }
+    .gantt th.wk  { text-align: center; font-size: 11px; }
+    .gantt td.act-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar { border-radius: 4px; height: 18px; margin: 1px auto; }
+    .bar-cp   { background: linear-gradient(90deg, #0077b6, #00b4d8); }
+    .bar-norm { background: linear-gradient(90deg, #52b788, #74c69d); }
+    .bar-float{ background: linear-gradient(90deg, #adb5bd, #ced4da); }
+    .gantt td { padding: 6px 4px; }
+    .gantt td.act-name { padding: 6px 12px; font-size: 13px; }
+    .gantt .row-header td { background: #e9ecef; font-weight: 600; font-size: 12px; }
+
+    /* ── NETWORK DIAGRAM ── */
+    .net { display: flex; flex-direction: column; gap: 16px; }
+    .net-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .node { background: var(--accent); color: var(--white); border-radius: 6px;
+            padding: 8px 14px; font-size: 12px; font-weight: 600; min-width: 90px; text-align: center;
+            box-shadow: var(--shadow); }
+    .node.cp  { background: #d62828; }
+    .node.start { background: var(--primary); }
+    .node.end   { background: var(--success); }
+    .arrow { color: var(--gray); font-size: 18px; }
+    .node-sub { font-size: 10px; font-weight: 400; opacity: .85; }
+
+    /* ── RISK TABLE ── */
+    .risk-high   { background: #f8d7da !important; }
+    .risk-med    { background: #fef9c3 !important; }
+    .risk-low    { background: #d1e7dd !important; }
+
+    /* ── LEGEND ── */
+    .legend { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-box  { width: 14px; height: 14px; border-radius: 3px; }
+
+    /* ── FORMULA BOX ── */
+    .formula-box { background: #f8f9fa; border: 1px solid var(--border); border-radius: 6px;
+                   padding: 14px 18px; font-family: 'Courier New', monospace; font-size: 13px; margin: 10px 0; }
+
+    /* ── FOOTER ── */
+    footer { text-align: center; padding: 20px; color: var(--gray); font-size: 12px; border-top: 1px solid var(--border); }
+
+    @media print {
+      body { background: white; }
+      .card, .kpi { box-shadow: none; border: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════ HEADER -->
+<header>
+  <h1> Documento PERT – Sistema de Governança de Qualidade BDGD</h1>
+  <h2>Program Evaluation and Review Technique · Estimativa de Prazo e Desenvolvimento</h2>
+  <div class="header-meta">
+    <span><strong>Projeto:</strong> BDGD – Base de Dados Geográfica da Distribuição</span>
+    <span><strong>Versão:</strong> 1.0</span>
+    <span><strong>Data:</strong> Março / 2026</span>
+    <span><strong>Método:</strong> PERT (3 estimativas) + Análise de Caminho Crítico (CPM)</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- ═══════════════════════════════════════════ 1. RESUMO EXECUTIVO -->
+  <section>
+    <h3>1. Resumo Executivo</h3>
+    <div class="card">
+      <p style="line-height:1.7; margin-bottom:12px;">
+        Este documento apresenta a análise <strong>PERT/CPM</strong> para o desenvolvimento do
+        <em>Sistema de Governança de Qualidade BDGD</em>, aplicação web destinada ao monitoramento,
+        gestão e tratamento de erros da Base de Dados Geográfica da Distribuição.
+        A estimativa utiliza três cenários por atividade (otimista, mais provável e pessimista)
+        para calcular a duração esperada e a variância de cada etapa, identificando o
+        <strong>Caminho Crítico</strong> e a confiabilidade estatística do prazo total.
+      </p>
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="val">9</div>
+          <div class="lbl">Atividades (WBS)</div>
+        </div>
+        <div class="kpi">
+          <div class="val">35,2</div>
+          <div class="lbl">Dias esperados (te)</div>
+        </div>
+        <div class="kpi">
+          <div class="val">~7</div>
+          <div class="lbl">Semanas de trabalho</div>
+        </div>
+        <div class="kpi">
+          <div class="val">7</div>
+          <div class="lbl">Nós no caminho crítico</div>
+        </div>
+        <div class="kpi">
+          <div class="val">±3,0</div>
+          <div class="lbl">Dias (desvio-padrão)</div>
+        </div>
+        <div class="kpi">
+          <div class="val">17</div>
+          <div class="lbl">Categorias de erro</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ 2. ESCOPO -->
+  <section>
+    <h3>2. Escopo e Categorias Monitoradas</h3>
+    <div class="card">
+      <p style="margin-bottom:12px;">O sistema cobrirá <strong>17 categorias de erro</strong> da BDGD, distribuídas nos módulos abaixo:</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;">
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Consumidor</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Iluminacao_Publica</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Poste</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Posto_Capacitor</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Posto_Chave</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Posto_Chave_Fusivel</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Posto_Chave_Subterranea</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Posto_Fusivel_SC</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Posto_Regulador_Tensao</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Posto_Religador</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Posto_Trafo</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Posto_Trafo_Subt</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Ramal</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Ramal_Subterraneo</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Vao_Primario</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Vao_Secundario</div>
+        <div style="background:#e8f4fd;border-radius:5px;padding:6px 10px;font-size:12px;">Erros_Vao_Secundario_Subt</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ 3. METODOLOGIA PERT -->
+  <section>
+    <h3>3. Metodologia PERT</h3>
+    <div class="card">
+      <p style="margin-bottom:10px;">O método PERT utiliza <strong>três estimativas de duração</strong> para cada atividade:</p>
+      <div class="formula-box">
+        <strong>Duração Esperada (tₑ):</strong>  tₑ = (O + 4M + P) / 6<br><br>
+        <strong>Variância (σ²):</strong>           σ² = ((P − O) / 6)²<br><br>
+        <strong>Desvio-padrão (σ):</strong>        σ  = √(Σ σ²  ao longo do caminho crítico)<br><br>
+        Onde: O = Otimista · M = Mais provável · P = Pessimista
+      </div>
+      <p style="margin-top:10px; line-height:1.7;">
+        A probabilidade de concluir o projeto até uma data <em>T</em> é calculada pela
+        distribuição normal: <strong>Z = (T − tₑ_total) / σ_total</strong>.
+        Um Z = 1,645 corresponde a <strong>95% de confiança</strong>; Z = 2,33 corresponde a <strong>99%</strong>.
+      </p>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ 4. TABELA PERT -->
+  <section>
+    <h3>4. Tabela PERT – Estimativas por Atividade</h3>
+    <div class="card" style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Atividade</th>
+            <th>Dependências</th>
+            <th>O (dias)</th>
+            <th>M (dias)</th>
+            <th>P (dias)</th>
+            <th>tₑ (dias)</th>
+            <th>σ² (var.)</th>
+            <th>σ (dp)</th>
+            <th>Caminho Crítico</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="cp-row">
+            <td><strong>A</strong></td>
+            <td>Planejamento e Arquitetura</td>
+            <td>—</td>
+            <td>1</td><td>2</td><td>4</td>
+            <td><strong>2,17</strong></td>
+            <td>0,25</td><td>0,50</td>
+            <td><span class="badge b-cp">✓ Crítico</span></td>
+          </tr>
+          <tr>
+            <td><strong>B</strong></td>
+            <td>Extrações GSA</td>
+            <td>A</td>
+            <td>3</td><td>5</td><td>9</td>
+            <td><strong>5,33</strong></td>
+            <td>1,00</td><td>1,00</td>
+            <td><span class="badge b-warn">Float: 0,17d</span></td>
+          </tr>
+          <tr class="cp-row">
+            <td><strong>C</strong></td>
+            <td>Queries Oracle</td>
+            <td>A</td>
+            <td>3</td><td>5</td><td>10</td>
+            <td><strong>5,50</strong></td>
+            <td>1,36</td><td>1,17</td>
+            <td><span class="badge b-cp">✓ Crítico</span></td>
+          </tr>
+          <tr>
+            <td><strong>D</strong></td>
+            <td>Estrutura do Banco Local</td>
+            <td>A</td>
+            <td>1</td><td>2</td><td>4</td>
+            <td><strong>2,17</strong></td>
+            <td>0,25</td><td>0,50</td>
+            <td><span class="badge b-ok">Float: 3,33d</span></td>
+          </tr>
+          <tr class="cp-row">
+            <td><strong>E</strong></td>
+            <td>ETL – Comparação de Erros</td>
+            <td>B, C, D</td>
+            <td>3</td><td>5</td><td>10</td>
+            <td><strong>5,50</strong></td>
+            <td>1,36</td><td>1,17</td>
+            <td><span class="badge b-cp">✓ Crítico</span></td>
+          </tr>
+          <tr class="cp-row">
+            <td><strong>F</strong></td>
+            <td>Desenvolvimento da Aplicação</td>
+            <td>D, E</td>
+            <td>5</td><td>7</td><td>14</td>
+            <td><strong>7,83</strong></td>
+            <td>2,25</td><td>1,50</td>
+            <td><span class="badge b-cp">✓ Crítico</span></td>
+          </tr>
+          <tr class="cp-row">
+            <td><strong>G</strong></td>
+            <td>Implementação das 17 Categorias</td>
+            <td>E, F</td>
+            <td>5</td><td>8</td><td>15</td>
+            <td><strong>8,67</strong></td>
+            <td>2,78</td><td>1,67</td>
+            <td><span class="badge b-cp">✓ Crítico</span></td>
+          </tr>
+          <tr class="cp-row">
+            <td><strong>H</strong></td>
+            <td>Testes e Validação</td>
+            <td>F, G</td>
+            <td>2</td><td>3</td><td>6</td>
+            <td><strong>3,33</strong></td>
+            <td>0,44</td><td>0,67</td>
+            <td><span class="badge b-cp">✓ Crítico</span></td>
+          </tr>
+          <tr class="cp-row">
+            <td><strong>I</strong></td>
+            <td>Deploy no Servidor</td>
+            <td>H</td>
+            <td>1</td><td>2</td><td>4</td>
+            <td><strong>2,17</strong></td>
+            <td>0,25</td><td>0,50</td>
+            <td><span class="badge b-cp">✓ Crítico</span></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr style="background:#1a3a5c;color:white;font-weight:700;">
+            <td colspan="6" style="text-align:right;">TOTAL CAMINHO CRÍTICO (A→C→E→F→G→H→I)</td>
+            <td>35,17</td>
+            <td>8,69</td>
+            <td>2,95</td>
+            <td>—</td>
+          </tr>
+        </tfoot>
+      </table>
+      <div class="legend" style="margin-top:16px;">
+        <div class="legend-item"><div class="legend-box" style="background:#16a34a;"></div> Caminho Crítico</div>
+        <div class="legend-item"><div class="legend-box" style="background:#ffe0b2;border:1px solid #7a3e00;"></div> Quase-crítico (float mínimo)</div>
+        <div class="legend-item"><div class="legend-box" style="background:#d1e7dd;border:1px solid #0a5125;"></div> Float disponível</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ 5. ANALISE ES/EF/LS/LF -->
+  <section>
+    <h3>5. Análise de Folga – ES / EF / LS / LF</h3>
+    <div class="card" style="overflow-x:auto;">
+      <p style="margin-bottom:12px; color:var(--gray); font-size:12px;">
+        ES = Início mais cedo · EF = Fim mais cedo · LS = Início mais tarde · LF = Fim mais tarde · <strong>Folga Total = LS − ES</strong>
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Atividade</th>
+            <th>tₑ</th>
+            <th>ES</th>
+            <th>EF</th>
+            <th>LS</th>
+            <th>LF</th>
+            <th>Folga Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="cp-row"><td>A</td><td>Planejamento e Arquitetura</td><td>2,17</td><td>0,00</td><td>2,17</td><td>0,00</td><td>2,17</td><td><strong>0,00</strong></td></tr>
+          <tr>          <td>B</td><td>Extrações GSA</td>                <td>5,33</td><td>2,17</td><td>7,50</td><td>2,34</td><td>7,67</td><td>0,17</td></tr>
+          <tr class="cp-row"><td>C</td><td>Queries Oracle</td>              <td>5,50</td><td>2,17</td><td>7,67</td><td>2,17</td><td>7,67</td><td><strong>0,00</strong></td></tr>
+          <tr>          <td>D</td><td>Estrutura do Banco Local</td>     <td>2,17</td><td>2,17</td><td>4,34</td><td>5,50</td><td>7,67</td><td>3,33</td></tr>
+          <tr class="cp-row"><td>E</td><td>ETL – Comparação de Erros</td>  <td>5,50</td><td>7,67</td><td>13,17</td><td>7,67</td><td>13,17</td><td><strong>0,00</strong></td></tr>
+          <tr class="cp-row"><td>F</td><td>Desenvolvimento da Aplicação</td><td>7,83</td><td>13,17</td><td>21,00</td><td>13,17</td><td>21,00</td><td><strong>0,00</strong></td></tr>
+          <tr class="cp-row"><td>G</td><td>Implementação das 17 Categorias</td><td>8,67</td><td>21,00</td><td>29,67</td><td>21,00</td><td>29,67</td><td><strong>0,00</strong></td></tr>
+          <tr class="cp-row"><td>H</td><td>Testes e Validação</td>          <td>3,33</td><td>29,67</td><td>33,00</td><td>29,67</td><td>33,00</td><td><strong>0,00</strong></td></tr>
+          <tr class="cp-row"><td>I</td><td>Deploy no Servidor</td>          <td>2,17</td><td>33,00</td><td>35,17</td><td>33,00</td><td>35,17</td><td><strong>0,00</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ 6. CAMINHO CRÍTICO -->
+  <section>
+    <h3>6. Caminho Crítico (CPM)</h3>
+    <div class="card">
+      <h4>Diagrama de Rede – Representação Simplificada</h4>
+      <div class="net">
+        <div class="net-row">
+          <div class="node start">INÍCIO<div class="node-sub">Dia 0</div></div>
+          <span class="arrow">→</span>
+          <div class="node cp">A<div class="node-sub">Planejamento<br/>2,17 d</div></div>
+        </div>
+        <div class="net-row" style="margin-left:40px;">
+          <span class="arrow">↓ B (GSA) 5,33d [float 0,17d]</span>
+        </div>
+        <div class="net-row">
+          <div style="width:40px;"></div>
+          <div class="node" style="background:#52b788;">B<div class="node-sub">GSA<br/>5,33 d</div></div>
+          <span class="arrow">→</span>
+          <div class="node cp">E<div class="node-sub">ETL<br/>5,50 d</div></div>
+          <span class="arrow">→</span>
+          <div class="node cp">F<div class="node-sub">Aplicação<br/>7,83 d</div></div>
+          <span class="arrow">→</span>
+          <div class="node cp">G<div class="node-sub">Categorias<br/>8,67 d</div></div>
+          <span class="arrow">→</span>
+          <div class="node cp">H<div class="node-sub">Testes<br/>3,33 d</div></div>
+          <span class="arrow">→</span>
+          <div class="node cp">I<div class="node-sub">Deploy<br/>2,17 d</div></div>
+          <span class="arrow">→</span>
+          <div class="node end">FIM<div class="node-sub">Dia 35,17</div></div>
+        </div>
+        <div class="net-row">
+          <div style="width:40px;"></div>
+          <div class="node cp">C<div class="node-sub">Oracle<br/>5,50 d</div></div>
+          <span style="color:var(--danger);font-size:11px;margin-left:6px;">← CAMINHO CRÍTICO</span>
+        </div>
+        <div class="net-row">
+          <div style="width:40px;"></div>
+          <div class="node" style="background:#adb5bd;">D<div class="node-sub">Banco Local<br/>2,17 d [float 3,33d]</div></div>
+        </div>
+      </div>
+      <div style="margin-top:16px; background:#dcfce7; border-radius:6px; padding:12px 16px; border-left:4px solid #16a34a;">
+        <strong>Caminho Crítico:</strong> A → C → E → F → G → H → I &nbsp;|&nbsp;
+        <strong>Duração Esperada:</strong> 35,17 dias úteis ≈ 7 semanas
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ 7. PROBABILIDADES -->
+  <section>
+    <h3>7. Análise Probabilística de Conclusão</h3>
+    <div class="card">
+      <div class="formula-box">
+        tₑ total (caminho crítico) = 35,17 dias<br>
+        Variância total (Σ σ²)     = 0,25 + 1,36 + 1,36 + 2,25 + 2,78 + 0,44 + 0,25 = <strong>8,69</strong><br>
+        Desvio-padrão total (σ)    = √8,69 = <strong>2,95 dias</strong>
+      </div>
+      <table style="margin-top:16px;">
+        <thead>
+          <tr>
+            <th>Prazo Alvo (dias úteis)</th>
+            <th>Z = (T − 35,17) / 2,95</th>
+            <th>Probabilidade de Conclusão</th>
+            <th>Interpretação</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>30 dias</td><td>−1,75</td><td>4%</td><td>Muito arriscado</td></tr>
+          <tr><td>33 dias</td><td>−0,73</td><td>23%</td><td>Alto risco</td></tr>
+          <tr><td>35 dias (base)</td><td>−0,06</td><td>48%</td><td>Cenário base (50/50)</td></tr>
+          <tr style="background:#d1e7dd;"><td><strong>38 dias (~8 sem.)</strong></td><td><strong>0,96</strong></td><td><strong>83%</strong></td><td><strong>Recomendado</strong></td></tr>
+          <tr><td>40 dias</td><td>1,64</td><td>95%</td><td>Alta confiança</td></tr>
+          <tr><td>42 dias (~8,5 sem.)</td><td>2,31</td><td>99%</td><td>Conservador</td></tr>
+        </tbody>
+      </table>
+      <div style="margin-top:14px; background:#d1e7dd; border-radius:6px; padding:12px 16px; border-left:4px solid var(--success);">
+        <strong>📌 Recomendação:</strong> Planejar <strong>38 dias úteis (~8 semanas)</strong> para 83% de probabilidade de entrega no prazo.
+        Buffer de 3 dias em relação ao tₑ base.
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ 8. CRONOGRAMA GANTT -->
+  <section>
+    <h3>8. Cronograma – Diagrama de Gantt (tₑ)</h3>
+    <div class="card gantt-wrap">
+      <div class="gantt">
+        <table>
+          <colgroup>
+            <col style="width:220px;">
+            <!-- 40 half-day columns for 8 weeks -->
+            <col style="width:18px;" span="40">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="act">Atividade</th>
+              <th class="wk" colspan="5">Sem 1</th>
+              <th class="wk" colspan="5">Sem 2</th>
+              <th class="wk" colspan="5">Sem 3</th>
+              <th class="wk" colspan="5">Sem 4</th>
+              <th class="wk" colspan="5">Sem 5</th>
+              <th class="wk" colspan="5">Sem 6</th>
+              <th class="wk" colspan="5">Sem 7</th>
+              <th class="wk" colspan="5">Sem 8</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- A: dias 0-2.17 → células 1-2 (semana 1) -->
+            <tr>
+              <td class="act-name">A – Planejamento</td>
+              <td colspan="2" style="padding:4px;"><div class="bar bar-cp" style="width:100%;"></div></td>
+              <td colspan="38"></td>
+            </tr>
+            <!-- B: dias 2.17-7.50 → ~células 3-8 -->
+            <tr>
+              <td class="act-name">B – Extrações GSA</td>
+              <td colspan="2"></td>
+              <td colspan="5" style="padding:4px;"><div class="bar bar-norm" style="width:100%;"></div></td>
+              <td colspan="33"></td>
+            </tr>
+            <!-- C: dias 2.17-7.67 → células 3-8 (crítico) -->
+            <tr>
+              <td class="act-name">C – Queries Oracle ⚑</td>
+              <td colspan="2"></td>
+              <td colspan="6" style="padding:4px;"><div class="bar bar-cp" style="width:100%;"></div></td>
+              <td colspan="32"></td>
+            </tr>
+            <!-- D: dias 2.17-4.34 → células 3-4 (float) -->
+            <tr>
+              <td class="act-name">D – Banco Local</td>
+              <td colspan="2"></td>
+              <td colspan="2" style="padding:4px;"><div class="bar bar-float" style="width:100%;"></div></td>
+              <td colspan="36"></td>
+            </tr>
+            <!-- E: dias 7.67-13.17 → células 8-13 (crítico) -->
+            <tr>
+              <td class="act-name">E – ETL Comparação ⚑</td>
+              <td colspan="8"></td>
+              <td colspan="5" style="padding:4px;"><div class="bar bar-cp" style="width:100%;"></div></td>
+              <td colspan="27"></td>
+            </tr>
+            <!-- F: dias 13.17-21 → células 14-21 (crítico) -->
+            <tr>
+              <td class="act-name">F – Desenvolvimento App ⚑</td>
+              <td colspan="13"></td>
+              <td colspan="8" style="padding:4px;"><div class="bar bar-cp" style="width:100%;"></div></td>
+              <td colspan="19"></td>
+            </tr>
+            <!-- G: dias 21-29.67 → células 22-30 (crítico) -->
+            <tr>
+              <td class="act-name">G – 17 Categorias ⚑</td>
+              <td colspan="21"></td>
+              <td colspan="9" style="padding:4px;"><div class="bar bar-cp" style="width:100%;"></div></td>
+              <td colspan="10"></td>
+            </tr>
+            <!-- H: dias 29.67-33 → células 30-33 (crítico) -->
+            <tr>
+              <td class="act-name">H – Testes e Validação ⚑</td>
+              <td colspan="30"></td>
+              <td colspan="3" style="padding:4px;"><div class="bar bar-cp" style="width:100%;"></div></td>
+              <td colspan="7"></td>
+            </tr>
+            <!-- I: dias 33-35.17 → células 34-35 (crítico) -->
+            <tr>
+              <td class="act-name">I – Deploy ⚑</td>
+              <td colspan="33"></td>
+              <td colspan="2" style="padding:4px;"><div class="bar bar-cp" style="width:100%;"></div></td>
+              <td colspan="5"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="legend" style="margin-top:12px;">
+        <div class="legend-item"><div class="legend-box bar-cp" style="background:linear-gradient(90deg,#0077b6,#00b4d8);"></div> Caminho Crítico (⚑)</div>
+        <div class="legend-item"><div class="legend-box" style="background:linear-gradient(90deg,#52b788,#74c69d);"></div> Atividade paralela</div>
+        <div class="legend-item"><div class="legend-box" style="background:linear-gradient(90deg,#adb5bd,#ced4da);"></div> Float disponível</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ 9. DETALHAMENTO DAS ATIVIDADES -->
+  <section>
+    <h3>9. Detalhamento das Atividades</h3>
+    <div class="card" style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Atividade</th>
+            <th>Entregáveis</th>
+            <th>Responsável Sugerido</th>
+            <th>tₑ</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>A</strong></td>
+            <td>Planejamento e Arquitetura</td>
+            <td>Lista de erros; definição de tabelas; arquitetura da aplicação; padrão de queries</td>
+            <td>Matheus De Oliveira</td>
+            <td>2,17 d</td>
+          </tr>
+          <tr>
+            <td><strong>B</strong></td>
+            <td>Extrações GSA</td>
+            <td>Projeto GSA criado; extrações validadas; saída padronizada</td>
+            <td>Matheus De Oliveira</td>
+            <td>5,33 d</td>
+          </tr>
+          <tr>
+            <td><strong>C</strong></td>
+            <td>Queries Oracle</td>
+            <td>Mapeamento de tabelas Oracle; queries validadas; retorno padronizado</td>
+            <td>Matheus De Oliveira</td>
+            <td>5,50 d</td>
+          </tr>
+          <tr>
+            <td><strong>D</strong></td>
+            <td>Estrutura do Banco Local</td>
+            <td>Schema SQLite criado; tabelas de erros, histórico, usuários e métricas</td>
+            <td>Matheus De Oliveira</td>
+            <td>2,17 d</td>
+          </tr>
+          <tr>
+            <td><strong>E</strong></td>
+            <td>ETL – Comparação de Erros</td>
+            <td>Pipeline ETL; classificação NOVO/ATIVO/ANTIGO/RECORRENTE/RESOLVIDO; execução diária</td>
+            <td>Matheus De Oliveira</td>
+            <td>5,50 d</td>
+          </tr>
+          <tr>
+            <td><strong>F</strong></td>
+            <td>Desenvolvimento da Aplicação</td>
+            <td>Backend Flask/FastAPI; APIs REST; dashboard gerencial; tela operacional; exportação Excel/CSV; controle de usuários</td>
+            <td>Matheus De Oliveira</td>
+            <td>7,83 d</td>
+          </tr>
+          <tr>
+            <td><strong>G</strong></td>
+            <td>Implementação das 17 Categorias</td>
+            <td>Uma aba/módulo por categoria (query + ETL + frontend); filtros; histórico; busca</td>
+            <td>Matheus De Oliveira</td>
+            <td>8,67 d (~0,5d/cat.)</td>
+          </tr>
+          <tr>
+            <td><strong>H</strong></td>
+            <td>Testes e Validação</td>
+            <td>Testes de ETL; dashboard validado; exportações testadas; UAT com usuários</td>
+            <td>Matheus De Oliveira</td>
+            <td>3,33 d</td>
+          </tr>
+          <tr>
+            <td><strong>I</strong></td>
+            <td>Deploy no Servidor</td>
+            <td>Ambiente configurado no servidor interno; serviço rodando; acesso liberado na rede local</td>
+            <td>Matheus De Oliveira</td>
+            <td>2,17 d</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ 10. MATRIZ DE RISCOS -->
+  <section>
+    <h3>10. Matriz de Riscos</h3>
+    <div class="card" style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Risco</th>
+            <th>Atividade</th>
+            <th>Probabilidade</th>
+            <th>Impacto</th>
+            <th>Classe</th>
+            <th>Mitigação</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="risk-high">
+            <td>R1</td>
+            <td>Complexidade das queries Oracle além do esperado</td>
+            <td>C</td>
+            <td>Alta</td><td>Alto</td>
+            <td><span class="badge" style="background:#f8d7da;color:#721c24;">ALTO</span></td>
+            <td>Reservar buffer de 2 dias; validar estrutura das tabelas antecipadamente</td>
+          </tr>
+          <tr class="risk-med">
+            <td>R2</td>
+            <td>Escopo das categorias maior do que 0,5d/categoria</td>
+            <td>G</td>
+            <td>Média</td><td>Médio</td>
+            <td><span class="badge" style="background:#f59e0b;color:#fff;">MÉDIO</span></td>
+            <td>Desenvolver template reutilizável antes de iniciar G; priorizar categorias de maior volume</td>
+          </tr>
+          <tr class="risk-med">
+            <td>R3</td>
+            <td>Atraso na definição dos requisitos de alertas e auditoria</td>
+            <td>F</td>
+            <td>Média</td><td>Médio</td>
+            <td><span class="badge" style="background:#f59e0b;color:#fff;">MÉDIO</span></td>
+            <td>Definir escopo mínimo viável (MVP) para alertas na fase A</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ 11. RESUMO FINAL -->
+  <section>
+    <h3>11. Resumo Final de Prazos</h3>
+    <div class="card" style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Etapa</th>
+            <th>Atividade</th>
+            <th>tₑ (dias)</th>
+            <th>Semanas (ref.)</th>
+            <th>Observação</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td>Planejamento e Arquitetura</td><td>2,17</td><td>Sem 1</td><td>Gate obrigatório antes das demais</td></tr>
+          <tr><td>2</td><td>Extrações GSA</td><td>5,33</td><td>Sem 1–2</td><td>Paralelo com C e D</td></tr>
+          <tr><td>3</td><td>Queries Oracle ⚑</td><td>5,50</td><td>Sem 1–2</td><td>Caminho Crítico</td></tr>
+          <tr><td>4</td><td>Estrutura do Banco Local</td><td>2,17</td><td>Sem 1–2</td><td>Pode ser feito em paralelo; float 3,33d</td></tr>
+          <tr><td>5</td><td>ETL – Comparação de Erros ⚑</td><td>5,50</td><td>Sem 2–3</td><td>Início somente após B, C e D</td></tr>
+          <tr><td>6</td><td>Desenvolvimento da Aplicação ⚑</td><td>7,83</td><td>Sem 3–5</td><td>Backend + Frontend + APIs</td></tr>
+          <tr><td>7</td><td>Implementação das 17 Categorias ⚑</td><td>8,67</td><td>Sem 5–7</td><td>~0,5d/categoria</td></tr>
+          <tr><td>8</td><td>Testes e Validação ⚑</td><td>3,33</td><td>Sem 7</td><td>UAT com usuários finais</td></tr>
+          <tr><td>9</td><td>Deploy no Servidor ⚑</td><td>2,17</td><td>Sem 8</td><td>Linux/Gunicorn/Nginx ou Windows Service</td></tr>
+          <tr style="background:#1a3a5c;color:white;font-weight:700;">
+            <td colspan="2">TOTAL (tₑ – Cenário Base)</td>
+            <td>35,17 d</td>
+            <td>~7 semanas</td>
+            <td>50% de probabilidade de conclusão</td>
+          </tr>
+          <tr style="background:#d1e7dd;font-weight:700;">
+            <td colspan="2">TOTAL (Recomendado – 83% confiança)</td>
+            <td>38 d</td>
+            <td>~8 semanas</td>
+            <td>Buffer de 3 dias incluído</td>
+          </tr>
+          <tr style="background:#e0e7ff;color:#1e1b4b;font-weight:700;">
+            <td colspan="2">TOTAL (Conservador – 95% confiança)</td>
+            <td>40 d</td>
+            <td>~8,5 semanas</td>
+            <td>Inclui risco de queries Oracle e categorias</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ 12. STACK TECNOLOGICO -->
+  <section>
+    <h3>12. Stack Tecnológico Sugerido</h3>
+    <div class="card">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;">
+        <div style="border:1px solid var(--border);border-radius:6px;padding:14px;">
+          <strong style="color:var(--primary);">🔧 Backend</strong>
+          <ul style="margin-top:8px;padding-left:18px;line-height:1.8;font-size:13px;">
+            <li>Python 3.10+</li>
+            <li>FastAPI ou Flask</li>
+            <li>SQLAlchemy (ORM)</li>
+            <li>Pandas (ETL)</li>
+            <li>cx_Oracle / python-oracledb</li>
+            <li>APScheduler (job diário)</li>
+            <li>openpyxl (exportação Excel)</li>
+          </ul>
+        </div>
+        <div style="border:1px solid var(--border);border-radius:6px;padding:14px;">
+          <strong style="color:var(--primary);">🗄️ Banco de Dados</strong>
+          <ul style="margin-top:8px;padding-left:18px;line-height:1.8;font-size:13px;">
+            <li><strong>SQLite</strong> (banco local da máquina servidor)</li>
+            <li>Oracle DB (extração – somente leitura)</li>
+          </ul>
+        </div>
+        <div style="border:1px solid var(--border);border-radius:6px;padding:14px;">
+          <strong style="color:var(--primary);">🖥️ Frontend</strong>
+          <ul style="margin-top:8px;padding-left:18px;line-height:1.8;font-size:13px;">
+            <li>HTML5 / CSS3 / JavaScript</li>
+            <li>Bootstrap 5</li>
+            <li>DataTables.js</li>
+            <li>Chart.js</li>
+            <li>Jinja2 (templates Flask)</li>
+          </ul>
+        </div>
+        <div style="border:1px solid var(--border);border-radius:6px;padding:14px;">
+          <strong style="color:var(--primary);">🚀 Deploy (Servidor Interno)</strong>
+          <ul style="margin-top:8px;padding-left:18px;line-height:1.8;font-size:13px;">
+            <li>Linux: Gunicorn + Nginx</li>
+            <li>Windows: NSSM + Python Service</li>
+            <li>Virtualenv / Poetry</li>
+            <li>Cron / Task Scheduler (ETL diário)</li>
+          </ul>
+        </div>
+        <div style="border:1px solid var(--border);border-radius:6px;padding:14px;">
+          <strong style="color:var(--primary);">🔗 Integrações</strong>
+          <ul style="margin-top:8px;padding-left:18px;line-height:1.8;font-size:13px;">
+            <li>Oracle Database (SQL queries)</li>
+            <li>GSA – importação de arquivos</li>
+            <li>Campos de auditoria Oracle</li>
+          </ul>
+        </div>
+        <div style="border:1px solid var(--border);border-radius:6px;padding:14px;">
+          <strong style="color:var(--primary);">👥 Perfis de Usuário</strong>
+          <ul style="margin-top:8px;padding-left:18px;line-height:1.8;font-size:13px;">
+            <li>Administrador</li>
+            <li>Gestor</li>
+            <li>Operacional</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ 13. STATUS DOS ERROS -->
+  <section>
+    <h3>13. Regras de Classificação de Status dos Erros</h3>
+    <div class="card" style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr><th>Status</th><th>Cor</th><th>Regra de Classificação</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="badge" style="background:#cce5ff;color:#004085;">NOVO</span></td>
+            <td>Azul</td>
+            <td>Detectado pela primeira vez na extração atual</td>
+          </tr>
+          <tr>
+            <td><span class="badge" style="background:#f59e0b;color:#fff;">ATIVO</span></td>
+            <td>Âmbar</td>
+            <td>Presente na extração atual e já registrado anteriormente (≤ 30 dias)</td>
+          </tr>
+          <tr>
+            <td><span class="badge" style="background:#ffe0b2;color:#7a3e00;">ANTIGO</span></td>
+            <td>Laranja</td>
+            <td>Presente na extração atual há mais de 30 dias sem resolução</td>
+          </tr>
+          <tr>
+            <td><span class="badge" style="background:#f8d7da;color:#721c24;">RECORRENTE</span></td>
+            <td>Vermelho</td>
+            <td>Havia sido marcado como RESOLVIDO anteriormente e voltou a aparecer</td>
+          </tr>
+          <tr>
+            <td><span class="badge" style="background:#d1e7dd;color:#0a5125;">RESOLVIDO</span></td>
+            <td>Verde</td>
+            <td>Estava registrado mas não aparece mais na extração atual</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>Sistema de Governança de Qualidade BDGD &nbsp;|&nbsp; Documento PERT v1.0 &nbsp;|&nbsp; Março 2026</p>
+  <p style="margin-top:4px;">Método: PERT + CPM &nbsp;|&nbsp; Caminho Crítico: A → C → E → F → G → H → I &nbsp;|&nbsp; Prazo Recomendado: <strong>38 dias úteis (~8 semanas)</strong></p>
+</footer>
+
+</body>
+</html>

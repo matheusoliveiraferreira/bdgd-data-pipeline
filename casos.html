@@ -1,0 +1,562 @@
+{% extends "base.html" %}
+{% block title %}Casos para Tratativa{% endblock %}
+{% block page_title %}Casos para Tratativa{% endblock %}
+{% block breadcrumb %}/ Seleção e Atribuição{% endblock %}
+
+{% block extra_css %}
+  .cat-selector {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;
+  }
+  .cat-pill {
+    padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--card); font-size: 12.5px; color: #475569; cursor: pointer;
+    transition: all .15s; white-space: nowrap; display: flex; align-items: center; gap: 6px;
+  }
+  .cat-pill:hover { border-color: var(--accent); color: var(--accent); }
+  .cat-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .cat-pill .pill-count {
+    font-size: 10px; background: rgba(0,0,0,.08); padding: 1px 6px; border-radius: 99px;
+  }
+  .cat-pill.active .pill-count { background: rgba(255,255,255,.25); }
+  .cat-pill.disabled { opacity: .4; cursor: not-allowed; pointer-events: none; }
+
+  .sub-table-wrap { max-height: 350px; overflow-y: auto; }
+  .sub-row { cursor: pointer; }
+  .sub-row.selected { background: #eff6ff !important; }
+  .sub-row.selected td:first-child::before {
+    content: ''; display: inline-block; width: 3px; height: 20px;
+    background: var(--accent); border-radius: 2px; margin-right: 8px; vertical-align: middle;
+  }
+
+  .action-bar {
+    display: flex; align-items: center; gap: 12px; padding: 14px 20px;
+    background: #f8fafc; border-radius: 10px; margin-bottom: 16px;
+    border: 1px solid var(--border);
+  }
+  .action-bar .action-info { flex: 1; font-size: 13px; color: #475569; }
+  .action-bar .action-info strong { color: var(--text); }
+
+  .data-table-wrap {
+    overflow-x: auto; max-height: 500px; overflow-y: auto;
+  }
+  .data-table {
+    width: 100%; border-collapse: separate; border-spacing: 0; font-size: 11.5px;
+  }
+  .data-table thead th {
+    background: #f8fafc; font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted);
+    padding: 8px 10px; border-bottom: 2px solid var(--border);
+    position: sticky; top: 0; z-index: 1; white-space: nowrap;
+  }
+  .data-table tbody td {
+    padding: 7px 10px; border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle; max-width: 200px; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .data-table tbody tr:hover td { background: #f8fafc; }
+
+  .check-all-box { width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent); }
+
+  .filter-bar {
+    display: flex; gap: 10px; margin-bottom: 12px; align-items: center; flex-wrap: wrap;
+  }
+  .filter-bar select, .filter-bar input {
+    border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px;
+    font-size: 12px; background: #f8fafc; outline: none;
+  }
+  .filter-bar select:focus, .filter-bar input:focus { border-color: var(--accent); background: #fff; }
+
+  .empty-state {
+    text-align: center; padding: 60px 20px; color: #94a3b8;
+  }
+  .empty-state i { font-size: 40px; margin-bottom: 12px; display: block; opacity: .3; }
+  .empty-state p { font-size: 13px; margin: 0; }
+
+  .step-indicator {
+    display: flex; align-items: center; gap: 0; margin-bottom: 24px;
+  }
+  .step {
+    display: flex; align-items: center; gap: 8px; padding: 8px 16px;
+    font-size: 12.5px; font-weight: 600; color: #94a3b8;
+    background: #f8fafc; border: 1px solid var(--border);
+  }
+  .step:first-child { border-radius: 8px 0 0 8px; }
+  .step:last-child { border-radius: 0 8px 8px 0; }
+  .step.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .step.done { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+  .step .step-num {
+    width: 22px; height: 22px; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center; font-size: 11px;
+    background: rgba(0,0,0,.06);
+  }
+  .step.active .step-num { background: rgba(255,255,255,.25); }
+  .step.done .step-num { background: rgba(0,0,0,.08); }
+  .step-arrow { color: #cbd5e1; font-size: 10px; margin: 0 -1px; z-index: 1; }
+{% endblock %}
+
+{% block content %}
+<!-- STEP INDICATOR -->
+<div class="step-indicator">
+  <div class="step" id="step1"><span class="step-num">1</span> Selecione a Categoria</div>
+  <div class="step" id="step2"><span class="step-num">2</span> Selecione a Subcategoria</div>
+  <div class="step" id="step3"><span class="step-num">3</span> Atribua e Exporte</div>
+</div>
+
+<!-- PRE-FILTERS -->
+<div class="card-panel" id="panelFiltros" style="margin-bottom:16px;">
+  <div class="cp-title"><i class="fa fa-filter" style="color:var(--accent);"></i> Filtros</div>
+  <div class="cp-sub">Filtre por empresa antes de selecionar a categoria</div>
+  <div class="filter-bar" style="margin-bottom:0;">
+    <select id="filterEmpresaGlobal" onchange="loadCategorias()" style="border:1px solid var(--border);border-radius:8px;padding:7px 14px;font-size:12.5px;background:#f8fafc;outline:none;">
+      <option value="">Todas as Empresas</option>
+      <option value="PIRATININGA">Piratininga</option>
+      <option value="SANTA CRUZ">Santa Cruz</option>
+    </select>
+    <span id="filtroGlobalLabel" style="font-size:11px;color:#94a3b8;">Exibindo todas as empresas</span>
+  </div>
+</div>
+
+<!-- STEP 1: Category Selection -->
+<div class="card-panel" id="panelCategorias">
+  <div class="cp-title"><i class="fa fa-folder-open" style="color:var(--accent);"></i> Categorias de Erros</div>
+  <div class="cp-sub">Selecione uma categoria mapeada para ver suas subcategorias</div>
+  <div class="cat-selector" id="catSelector"></div>
+</div>
+
+<!-- STEP 2: Subcategory Table -->
+<div class="card-panel" id="panelSubcategorias" style="display:none;">
+  <div class="cp-title">
+    <i class="fa fa-sitemap" style="color:var(--accent);"></i>
+    Subcategorias — <span id="subCatTitle" style="color:var(--accent);"></span>
+  </div>
+  <div class="cp-sub">Cada tipo de erro dentro da categoria. Clique para selecionar e ver os dados.</div>
+  <div class="sub-table-wrap">
+    <table class="mini-table">
+      <thead>
+        <tr>
+          <th>Subcategoria (Tipo de Erro)</th>
+          <th style="width:90px;text-align:right;">Justificados</th>
+          <th style="width:90px;text-align:right;">Pendentes</th>
+          <th style="width:80px;text-align:right;">Total</th>
+        </tr>
+      </thead>
+      <tbody id="subTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- STEP 3: Data Table + Actions -->
+<div id="panelDados" style="display:none;">
+  <!-- Action Bar -->
+  <div class="action-bar">
+    <div class="action-info">
+      <strong id="dadosTitle">—</strong> ·
+      <span id="dadosCount">0</span> registros ·
+      <span id="dadosSelected">0</span> selecionados
+    </div>
+    <button class="btn-primary-custom" onclick="atribuirSelecionados()">
+      <i class="fa fa-user-plus"></i> Atribuir a Mim
+    </button>
+    {% if session.get('perfil') == 'ADMINISTRADOR' %}
+    <button class="btn-primary-custom" style="background:#7c3aed;" onclick="abrirModalAtribuirPara()">
+      <i class="fa fa-users-gear"></i> Atribuir a usuário (Admin)
+    </button>
+    {% endif %}
+    <button class="btn-primary-custom" style="background:#16a34a;" onclick="resolverSelecionados()">
+      <i class="fa fa-check"></i> Marcar Resolvido
+    </button>
+    <button class="btn-secondary-custom" onclick="exportarXLSX()">
+      <i class="fa fa-file-excel"></i> Exportar XLSX
+    </button>
+  </div>
+
+  <!-- Filters -->
+  <div class="filter-bar">
+    <select id="filterEmpresa" onchange="loadErrosDetalhe()">
+      <option value="">Todas Empresas</option>
+      <option value="PIRATININGA">Piratininga</option>
+      <option value="SANTA CRUZ">Santa Cruz</option>
+    </select>
+    <select id="filterStatus" onchange="loadErrosDetalhe()">
+      <option value="">Pendentes + Justificados</option>
+      <option value="PENDENTE">Apenas Pendente</option>
+      <option value="JUSTIFICADO">Apenas Justificado</option>
+    </select>
+    <select id="filterAtribuido" onchange="loadErrosDetalhe()">
+      <option value="">Todos Usuários</option>
+      <option value="__meus__">Meus Casos</option>
+      <option value="__sem__">Sem Atribuição</option>
+    </select>
+    <select id="filterJustificativa" onchange="filterTableLocal()">
+      <option value="">Justificativa: Todos</option>
+      <option value="1">Apenas justificados</option>
+      <option value="0">Sem justificativa</option>
+    </select>
+    <input type="text" id="filterSearch" placeholder="Buscar identificador..."
+           oninput="filterTableLocal()" style="width:200px;">
+  </div>
+
+  <!-- Data Table -->
+  <div class="card-panel" style="padding:0;overflow:hidden;">
+    <div class="data-table-wrap">
+      <table class="data-table" id="dataTable">
+        <thead id="dataTableHead"></thead>
+        <tbody id="dataTableBody"></tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="emptyState" style="display:none;">
+      <i class="fa fa-inbox"></i>
+      <p>Selecione uma subcategoria acima para ver os dados</p>
+    </div>
+  </div>
+</div>
+
+{% if session.get('perfil') == 'ADMINISTRADOR' %}
+<!-- Modal Atribuir Para (Admin) -->
+<div id="modalAtribuirPara" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);align-items:center;justify-content:center;" onclick="if(event.target===this)document.getElementById('modalAtribuirPara').style.display='none'">
+  <div style="background:#fff;border-radius:14px;padding:26px 30px;width:100%;max-width:480px;box-shadow:0 20px 50px rgba(0,0,0,.2);">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
+      <div style="width:40px;height:40px;border-radius:10px;background:#f3e8ff;display:flex;align-items:center;justify-content:center;color:#7c3aed;font-size:16px;"><i class="fa fa-users-gear"></i></div>
+      <div>
+        <div style="font-size:16px;font-weight:700;color:#1e293b;">Atribuir Casos a Usuário</div>
+        <div style="font-size:12px;color:#64748b;"><span id="atribuirParaCount">0</span> caso(s) selecionado(s)</div>
+      </div>
+    </div>
+    <div style="margin-bottom:14px;">
+      <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#64748b;margin-bottom:6px;">Usuário destino</label>
+      <select id="atribuirParaUserSel" style="width:100%;padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;"></select>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button onclick="document.getElementById('modalAtribuirPara').style.display='none'" style="padding:9px 18px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#475569;font-size:13px;font-weight:600;cursor:pointer;">Cancelar</button>
+      <button onclick="confirmarAtribuirPara()" style="padding:9px 18px;border:none;border-radius:8px;background:#7c3aed;color:#fff;font-size:13px;font-weight:600;cursor:pointer;"><i class="fa fa-check"></i> Confirmar Atribuição</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const CURRENT_USER_ID = {{ session.get('user_id')|tojson }};
+const IS_ADMIN = {{ (session.get('perfil') == 'ADMINISTRADOR')|tojson }};
+let currentCategoria = '';
+let currentSubcategoria = '';
+let currentErros = [];
+let allErrosData = [];
+let sortState = { key: null, dir: 1 };
+
+// Step management
+function setStep(n) {
+  ['step1','step2','step3'].forEach((id, i) => {
+    const el = document.getElementById(id);
+    el.classList.remove('active','done');
+    if (i < n-1) el.classList.add('done');
+    else if (i === n-1) el.classList.add('active');
+  });
+}
+
+// Load categories
+function getEmpresaGlobal() {
+  const el = document.getElementById('filterEmpresaGlobal');
+  return el ? el.value : '';
+}
+
+async function loadCategorias() {
+  const empresaG = getEmpresaGlobal();
+  const empParam = empresaG ? `?empresa=${encodeURIComponent(empresaG)}` : '';
+  const labelEl = document.getElementById('filtroGlobalLabel');
+  if (labelEl) labelEl.textContent = empresaG ? `Exibindo dados de ${empresaG}` : 'Exibindo todas as empresas';
+  const resp = await fetch('/api/dashboard-data' + empParam);
+  const data = await resp.json();
+  const container = document.getElementById('catSelector');
+
+  container.innerHTML = data.categorias.map(c => {
+    const disabled = !c.mapeada ? 'disabled' : '';
+    const ativos = c.mapeada ? (c.ativos || 0) : 0;
+    return `
+      <div class="cat-pill ${disabled}" data-cat="${c.categoria}" onclick="selectCategoria('${c.categoria}', ${c.mapeada})">
+        ${c.categoria.replace('Erros_','')}
+        <span class="pill-count">${ativos}</span>
+      </div>
+    `;
+  }).join('');
+
+  // Reset steps if category was selected before
+  document.getElementById('panelSubcategorias').style.display = 'none';
+  document.getElementById('panelDados').style.display = 'none';
+  currentCategoria = '';
+  currentSubcategoria = '';
+  setStep(1);
+}
+
+async function selectCategoria(cat, mapped) {
+  if (!mapped) return;
+  currentCategoria = cat;
+  currentSubcategoria = '';
+
+  document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
+  document.querySelector(`.cat-pill[data-cat="${cat}"]`)?.classList.add('active');
+
+  document.getElementById('panelSubcategorias').style.display = '';
+  document.getElementById('panelDados').style.display = 'none';
+  document.getElementById('subCatTitle').textContent = cat;
+  setStep(2);
+
+  const empresaG = getEmpresaGlobal();
+  const empParam = empresaG ? `?empresa=${encodeURIComponent(empresaG)}` : '';
+  const resp = await fetch(`/api/subcategorias/${cat}${empParam}`);
+  const subs = await resp.json();
+
+  document.getElementById('subTableBody').innerHTML = subs.filter(s => s.pendentes > 0 || s.em_tratamento > 0 || (s.justificados || 0) > 0).map(s => `
+    <tr class="sub-row" onclick="selectSubcategoria('${s.subcategoria}', this)">
+      <td><i class="fa fa-exclamation-triangle fa-xs" style="color:#f59e0b;margin-right:6px;"></i> ${s.subcategoria}</td>
+      <td style="text-align:right;">${(s.justificados || 0) > 0 ? `<span style="color:#a855f7;font-weight:600;">${s.justificados}</span>` : '<span style="color:#cbd5e1;">0</span>'}</td>
+      <td style="text-align:right;"><span class="status-badge status-pendente">${s.pendentes}</span></td>
+      <td style="text-align:right;"><strong>${s.total}</strong></td>
+    </tr>
+  `).join('');
+}
+
+async function selectSubcategoria(sub, rowEl) {
+  currentSubcategoria = sub;
+  document.querySelectorAll('.sub-row').forEach(r => r.classList.remove('selected'));
+  if (rowEl) rowEl.classList.add('selected');
+
+  document.getElementById('panelDados').style.display = '';
+  document.getElementById('dadosTitle').textContent = sub;
+  setStep(3);
+
+  await loadErrosDetalhe();
+}
+
+async function loadErrosDetalhe() {
+  const empresa = document.getElementById('filterEmpresa').value;
+  const status = document.getElementById('filterStatus').value;
+  const atribuido = document.getElementById('filterAtribuido').value;
+
+  const empresaGlobal = getEmpresaGlobal();
+  const empresaEfetiva = empresa || empresaGlobal;
+  let url = `/api/erros-detalhe?categoria=${encodeURIComponent(currentCategoria)}&subcategoria=${encodeURIComponent(currentSubcategoria)}`;
+  if (empresaEfetiva) url += `&empresa=${encodeURIComponent(empresaEfetiva)}`;
+  if (status) url += `&status=${encodeURIComponent(status)}`;
+  else url += `&status_in=PENDENTE,JUSTIFICADO`; // Casos para tratativa: somente pendentes e justificados
+  if (atribuido) url += `&atribuido=${encodeURIComponent(atribuido)}`;
+
+  const resp = await fetch(url);
+  allErrosData = await resp.json();
+  currentErros = [...allErrosData];
+  renderDataTable(currentErros);
+}
+
+function renderDataTable(erros) {
+  const thead = document.getElementById('dataTableHead');
+  const tbody = document.getElementById('dataTableBody');
+  const empty = document.getElementById('emptyState');
+
+  document.getElementById('dadosCount').textContent = erros.length;
+  document.getElementById('dadosSelected').textContent = '0';
+
+  if (erros.length === 0) {
+    thead.innerHTML = '';
+    tbody.innerHTML = '';
+    empty.style.display = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  // Determine columns from dados
+  const baseCols = ['id', 'empresa', 'municipio', 'identificador', 'status', 'atribuido_nome', 'resolvido_por_bot'];
+  let dataCols = [];
+  if (erros[0].dados) {
+    dataCols = Object.keys(erros[0].dados).filter(k => !k.toLowerCase().startsWith('erro'));
+  }
+
+  // Build header (clickable sort)
+  const sortIcon = (k) => {
+    if (sortState.key !== k) return '<i class="fa fa-sort" style="opacity:.3;font-size:9px;margin-left:4px;"></i>';
+    return sortState.dir === 1
+      ? '<i class="fa fa-sort-up" style="color:var(--accent);font-size:9px;margin-left:4px;"></i>'
+      : '<i class="fa fa-sort-down" style="color:var(--accent);font-size:9px;margin-left:4px;"></i>';
+  };
+  const sortableTh = (label, k) => `<th style="cursor:pointer;user-select:none;" onclick="sortBy('${k}')">${label}${sortIcon(k)}</th>`;
+  thead.innerHTML = `<tr>
+    <th style="width:30px;"><input type="checkbox" class="check-all-box" onchange="toggleAll(this)"></th>
+    ${sortableTh('ID','id')}
+    ${sortableTh('Empresa','empresa')}
+    ${sortableTh('Município','municipio')}
+    ${sortableTh('Identificador','identificador')}
+    ${sortableTh('Status','status')}
+    ${sortableTh('Atribuído','atribuido_nome')}
+    ${dataCols.slice(0, 8).map(c => `<th style="cursor:pointer;user-select:none;" onclick="sortBy('dados.${c}')">${c}${sortIcon('dados.'+c)}</th>`).join('')}
+  </tr>`;
+
+  // Build rows
+  tbody.innerHTML = erros.map(e => {
+    const statusCls = e.status === 'PENDENTE' ? 'status-pendente' :
+                      e.status === 'EM_TRATAMENTO' ? 'status-em_tratamento' : 'status-resolvido';
+    const dados = e.dados || {};
+    let statusBadge;
+    if (e.status === 'JUSTIFICADO' || e.justificado) {
+      statusBadge = `<span class="status-badge" style="background:#f3e8ff;color:#7c3aed;cursor:pointer;" title="Clique para ver a justificativa" onclick="verJustById(${e.id})"><i class="fa fa-file-pen" style="font-size:9px;"></i> JUSTIFICADO</span>`;
+      if (e.dependencia) statusBadge += ' <span class="status-badge" style="background:#fef3c7;color:#92400e;" title="Possui dependência externa"><i class="fa fa-link" style="font-size:9px;"></i> DEP</span>';
+    } else {
+      statusBadge = `<span class="status-badge ${statusCls}">${e.status}</span>`;
+    }
+    // Lock checkbox if case is attributed to someone else (non-admin)
+    const lockedForUser = e.atribuido_a && e.atribuido_a !== CURRENT_USER_ID && !IS_ADMIN;
+    const ckAttrs = lockedForUser ? 'disabled title="Atribuído a outro usuário"' : `onchange="updateSelectedCount()"`;
+    return `<tr${(e.status === 'JUSTIFICADO' || e.justificado) ? ' style="background:#faf5ff;"' : ''}>
+      <td><input type="checkbox" class="check-all-box row-check" value="${e.id}" ${ckAttrs}></td>
+      <td style="font-size:10px;color:#94a3b8;font-family:monospace;">#${e.id}</td>
+      <td><span style="font-size:11px;font-weight:600;">${e.empresa || ''}</span></td>
+      <td>${e.municipio || '—'}</td>
+      <td><code style="font-size:10.5px;background:#f1f5f9;padding:1px 5px;border-radius:4px;">${e.identificador || ''}</code></td>
+      <td>${statusBadge}${e.resolvido_por_bot ? ' <span style="background:#ede9fe;color:#7c3aed;padding:1px 6px;border-radius:4px;font-size:9px;font-weight:700;"><i class="fa fa-robot" style="font-size:8px;"></i> BOT</span>' : ''}</td>
+      <td style="font-size:11px;">${e.atribuido_nome || '<span style="color:#94a3b8;font-style:italic;">—</span>'}</td>
+      ${dataCols.slice(0, 8).map(c => `<td style="font-size:11px;">${dados[c] != null ? dados[c] : '—'}</td>`).join('')}
+    </tr>`;
+  }).join('');
+}
+
+function toggleAll(master) {
+  document.querySelectorAll('.row-check:not([disabled])').forEach(cb => cb.checked = master.checked);
+  updateSelectedCount();
+}
+
+function updateSelectedCount() {
+  const count = document.querySelectorAll('.row-check:checked').length;
+  document.getElementById('dadosSelected').textContent = count;
+}
+
+function getSelectedIds() {
+  return Array.from(document.querySelectorAll('.row-check:checked')).map(cb => parseInt(cb.value));
+}
+
+async function atribuirSelecionados() {
+  const ids = getSelectedIds();
+  if (ids.length === 0) { alert('Selecione pelo menos um registro.'); return; }
+  if (!confirm(`Atribuir ${ids.length} erro(s) a você?`)) return;
+
+  const resp = await fetch('/api/atribuir', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ erro_ids: ids })
+  });
+  const result = await resp.json();
+  if (result.ok) {
+    alert(`${result.count} erro(s) atribuídos com sucesso!`);
+    await loadErrosDetalhe();
+    selectCategoria(currentCategoria, true);
+  } else {
+    alert(result.error || 'Erro ao atribuir.');
+  }
+}
+
+async function abrirModalAtribuirPara() {
+  const ids = getSelectedIds();
+  if (ids.length === 0) { alert('Selecione pelo menos um registro.'); return; }
+  // Carrega lista de usuários ativos
+  try {
+    const resp = await fetch('/api/users');
+    const users = await resp.json();
+    const sel = document.getElementById('atribuirParaUserSel');
+    sel.innerHTML = '<option value="">Selecione um usuário…</option>' +
+      users.filter(u => u.ativo).map(u => `<option value="${u.id}">${u.nome} (${u.username}) — ${u.perfil}</option>`).join('');
+    document.getElementById('atribuirParaCount').textContent = ids.length;
+    document.getElementById('modalAtribuirPara').style.display = 'flex';
+  } catch(e) { alert('Erro ao carregar usuários.'); }
+}
+
+async function confirmarAtribuirPara() {
+  const ids = getSelectedIds();
+  const targetId = parseInt(document.getElementById('atribuirParaUserSel').value);
+  if (!targetId) { alert('Selecione um usuário destino.'); return; }
+  const resp = await fetch('/api/atribuir-para', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ erro_ids: ids, user_id: targetId })
+  });
+  const result = await resp.json();
+  if (result.ok) {
+    document.getElementById('modalAtribuirPara').style.display = 'none';
+    alert(`${result.count} caso(s) atribuído(s) com sucesso!`);
+    await loadErrosDetalhe();
+    selectCategoria(currentCategoria, true);
+  } else { alert(result.error || 'Erro ao atribuir.'); }
+}
+
+async function resolverSelecionados() {
+  const ids = getSelectedIds();
+  if (ids.length === 0) { alert('Selecione pelo menos um registro.'); return; }
+  if (!confirm(`Marcar ${ids.length} erro(s) como resolvido(s)?`)) return;
+
+  const resp = await fetch('/api/resolver', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ erro_ids: ids })
+  });
+  const result = await resp.json();
+  if (result.ok) {
+    alert(`${result.count} erro(s) resolvido(s)!`);
+    await loadErrosDetalhe();
+    selectCategoria(currentCategoria, true);
+  }
+}
+
+function exportarXLSX() {
+  const url = `/api/exportar-xlsx?categoria=${encodeURIComponent(currentCategoria)}&subcategoria=${encodeURIComponent(currentSubcategoria)}`;
+  window.open(url, '_blank');
+}
+
+function verJustById(id) {
+  const c = (allErrosData || []).find(x => x.id === id);
+  if (!c) return;
+  verJustificativa(c.id, c.justificativa, c.dependencia, c.nota);
+}
+
+function sortBy(key) {
+  if (sortState.key === key) sortState.dir = -sortState.dir;
+  else { sortState.key = key; sortState.dir = 1; }
+  filterTableLocal();
+}
+
+function getSortValue(item, key) {
+  if (key && key.startsWith('dados.')) {
+    const k = key.slice(6);
+    return item.dados ? item.dados[k] : null;
+  }
+  return item[key];
+}
+
+function sortItems(arr) {
+  if (!sortState.key) return arr;
+  const k = sortState.key, d = sortState.dir;
+  return [...arr].sort((a, b) => {
+    let va = getSortValue(a, k); let vb = getSortValue(b, k);
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    const na = parseFloat(va); const nb = parseFloat(vb);
+    if (!isNaN(na) && !isNaN(nb) && String(va).match(/^-?\d+(\.\d+)?$/) && String(vb).match(/^-?\d+(\.\d+)?$/)) {
+      return (na - nb) * d;
+    }
+    return String(va).localeCompare(String(vb), 'pt-BR', {numeric: true}) * d;
+  });
+}
+
+function filterTableLocal() {
+  const term = document.getElementById('filterSearch').value.toLowerCase();
+  const justF = document.getElementById('filterJustificativa').value;
+  let filtered = allErrosData;
+  if (justF === '1') filtered = filtered.filter(e => e.justificado);
+  else if (justF === '0') filtered = filtered.filter(e => !e.justificado);
+  if (term) filtered = filtered.filter(e => JSON.stringify(e).toLowerCase().includes(term));
+  filtered = sortItems(filtered);
+  renderDataTable(filtered);
+}
+
+// Init
+loadCategorias();
+</script>
+{% endblock %}
